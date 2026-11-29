@@ -9,7 +9,7 @@
 <meta name="keywords" content="قمصان أندية, قمصان منتخبات, ملابس رياضية, متجر رياضي عمان, قمصان كرة قدم, jersey oman, legends style, قمصان اصلية, ازياء الملاعب" />
 <meta name="robots" content="index, follow" />
 <meta property="og:title" content="متجر الأساطير" />
-  <meta property="og:description" content="قمصان الأندية والمنتخبات العالمية وملابس رياضية أصلية، بمقاسات وألوان متعددة، توصيل داخل عُمان." />
+<meta property="og:description" content="قمصان الأندية والمنتخبات العالمية وملابس رياضية أصلية، بمقاسات وألوان متعددة، توصيل داخل عُمان." />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="ar_OM" />
 <script src="https://cdn.tailwindcss.com"></script>
@@ -680,34 +680,37 @@ function GlobalStyle() {
 }
 /* ============ شارة عدد قليل بالمخزون ============ */
 function StockBadge({ stock }) {
+    const { t } = React.useContext(StoreLanguage);
     if (stock <= 0)
-        return React.createElement("span", { className: "text-xs font-body px-2 py-0.5 rounded-full bg-[#3A1D1D] text-[#F0A0A0] ring-1 ring-[#5A2A2A]" }, "\u0646\u0641\u0630");
+        return React.createElement("span", { className: "text-xs font-body px-2 py-0.5 rounded-full bg-[#3A1D1D] text-[#F0A0A0] ring-1 ring-[#5A2A2A]" }, t("\u0646\u0641\u0630"));
     // آخر قطعة فقط: نُظهر تنبيهاً يخلق إلحاحاً حقيقياً
     if (stock === 1)
-        return React.createElement("span", { className: "text-xs font-body px-2 py-0.5 rounded-full bg-[#3E3312] text-[#C9A227] ring-1 ring-[#5A4A1C]" }, "\u0622\u062E\u0631 \u0642\u0637\u0639\u0629");
+        return React.createElement("span", { className: "text-xs font-body px-2 py-0.5 rounded-full bg-[#3E3312] text-[#C9A227] ring-1 ring-[#5A4A1C]" }, t("\u0622\u062E\u0631 \u0642\u0637\u0639\u0629"));
     // أي كمية أكبر: نكتفي بـ"متوفر" دون كشف العدد
-    return React.createElement("span", { className: "text-xs font-body px-2 py-0.5 rounded-full bg-[#1E3A2C] text-[#6EE7A8] ring-1 ring-[#2C5540]" }, "\u0645\u062A\u0648\u0641\u0631");
+    return React.createElement("span", { className: "text-xs font-body px-2 py-0.5 rounded-full bg-[#1E3A2C] text-[#6EE7A8] ring-1 ring-[#2C5540]" }, t("\u0645\u062A\u0648\u0641\u0631"));
 }
 /* ============ بطاقة منتج (بستايل رقم القميص) ============ */
 function ProductCard({ product, onOpen }) {
+    const { t, formatPrice } = React.useContext(StoreLanguage);
     const colors = CATEGORY_COLOR[product.category] || CATEGORY_COLOR["ملابس رياضية"];
     const stock = totalStock(product);
-    return (React.createElement("button", { onClick: () => onOpen(product), className: "group text-right bg-[#2A2724] rounded-2xl overflow-hidden ring-1 ring-[#3A3632] hover:ring-[#5A544C] transition-all" },
+    return (React.createElement("button", { onClick: () => onOpen(product), className: "group text-start bg-[#2A2724] rounded-2xl overflow-hidden ring-1 ring-[#3A3632] hover:ring-[#5A544C] transition-all" },
         React.createElement("div", { className: `relative h-56 sm:h-64 ${colors.bg} flex items-center justify-center overflow-hidden` },
             React.createElement(CatalogImage, { product, className: "w-full h-full object-contain p-2 flex items-center justify-center transition-transform duration-500 group-hover:scale-105",
                 placeholder: React.createElement("span", { className: "font-display font-black text-[#F5F3F0]/10 text-8xl select-none" }, product.name.slice(0, 2)) }),
-            product.onOffer && React.createElement("span", { className: "absolute top-3 left-3 text-[11px] font-body font-bold px-2 py-1 rounded-full bg-[#C9A227] text-[#22201E]" }, product.oldPrice > product.price ? "عرض −" + Math.round((1 - product.price / product.oldPrice) * 100) + "%" : "عرض"),
-            React.createElement("span", { className: "absolute top-3 right-3 text-[11px] font-body px-2 py-1 rounded-full bg-[#1A1815]/70 text-[#E7E3DE]" }, displayCategory(product.category))),
+            product.onOffer && React.createElement("span", { className: "absolute top-3 left-3 text-[11px] font-body font-bold px-2 py-1 rounded-full bg-[#C9A227] text-[#22201E]" }, product.oldPrice > product.price ? t("عرض −") + Math.round((1 - product.price / product.oldPrice) * 100) + "%" : t("عرض")),
+            React.createElement("span", { className: "absolute top-3 right-3 text-[11px] font-body px-2 py-1 rounded-full bg-[#1A1815]/70 text-[#E7E3DE]" }, t(displayCategory(product.category)))),
         React.createElement("div", { className: "p-4 space-y-2" },
             React.createElement("h3", { className: "font-display font-bold text-[#F5F3F0] leading-snug" }, product.name),
             React.createElement("div", { className: "flex items-center justify-between" },
                 product.price > 0
-                    ? React.createElement("span", { className: "font-display font-black text-[#C9A227] text-lg" }, fmt(product.price), product.onOffer && product.oldPrice > product.price && React.createElement("span", { className: "mr-2 text-sm text-[#8A847B] line-through font-body" }, fmt(product.oldPrice)))
-                    : React.createElement("span", { className: "font-body text-xs text-[#F0A0A0] bg-[#3A1D1D] px-2 py-0.5 rounded-full" }, "\u0627\u0644\u0633\u0639\u0631 \u063A\u064A\u0631 \u0645\u062D\u062F\u062F"),
+                    ? React.createElement("span", { className: "font-display font-black text-[#C9A227] text-lg" }, formatPrice(product.price), product.onOffer && product.oldPrice > product.price && React.createElement("span", { className: "mr-2 text-sm text-[#8A847B] line-through font-body" }, formatPrice(product.oldPrice)))
+                    : React.createElement("span", { className: "font-body text-xs text-[#F0A0A0] bg-[#3A1D1D] px-2 py-0.5 rounded-full" }, t("\u0627\u0644\u0633\u0639\u0631 \u063A\u064A\u0631 \u0645\u062D\u062F\u062F")),
                 React.createElement(StockBadge, { stock: stock })))));
 }
 /* ============ مودال تفاصيل المنتج + إضافة للسلة ============ */
 function ProductModal({ product, cart, preferredSize, onClose, onAddToCart }) {
+    const { t, isEnglish, formatPrice } = React.useContext(StoreLanguage);
     const sizes = [...new Set(product.variants.map(v => v.size))];
     const preferredVariant = preferredSize && product.variants.find(v => v.stock > 0 && sizeFilterValue(v.size) === preferredSize);
     const [size, setSize] = useState(preferredVariant ? preferredVariant.size : sizes[0]);
@@ -735,31 +738,31 @@ function ProductModal({ product, cart, preferredSize, onClose, onAddToCart }) {
             React.createElement("div", { className: "p-4 space-y-4" },
                 React.createElement(CatalogImage, { key: product.id, product, eager: true, className: "w-full h-[22rem] sm:h-[26rem] object-contain rounded-xl bg-[#332F2B] p-3" }),
                 React.createElement("div", { className: "flex items-center justify-between" },
-                    React.createElement("span", { className: "text-[#A8A29A] text-sm" }, displayCategory(product.category)),
+                    React.createElement("span", { className: "text-[#A8A29A] text-sm" }, t(displayCategory(product.category))),
                     product.price > 0
-                        ? React.createElement("span", { className: "font-display font-black text-[#C9A227] text-xl" }, fmt(product.price), product.onOffer && product.oldPrice > product.price && React.createElement("span", { className: "mr-2 text-sm text-[#8A847B] line-through font-body" }, fmt(product.oldPrice)))
-                        : React.createElement("span", { className: "font-body text-xs text-[#F0A0A0] bg-[#3A1D1D] px-2 py-1 rounded-full" }, "\u0627\u0644\u0633\u0639\u0631 \u063A\u064A\u0631 \u0645\u062D\u062F\u062F \u0628\u0639\u062F")),
+                        ? React.createElement("span", { className: "font-display font-black text-[#C9A227] text-xl" }, formatPrice(product.price), product.onOffer && product.oldPrice > product.price && React.createElement("span", { className: "mr-2 text-sm text-[#8A847B] line-through font-body" }, formatPrice(product.oldPrice)))
+                        : React.createElement("span", { className: "font-body text-xs text-[#F0A0A0] bg-[#3A1D1D] px-2 py-1 rounded-full" }, t("\u0627\u0644\u0633\u0639\u0631 \u063A\u064A\u0631 \u0645\u062D\u062F\u062F \u0628\u0639\u062F"))),
                 React.createElement("div", null,
                     React.createElement("div", { className: "mb-2 flex items-center justify-between gap-3" },
-                        React.createElement("p", { className: "text-sm text-[#A8A29A]" }, "المقاس"),
+                        React.createElement("p", { className: "text-sm text-[#A8A29A]" }, t("المقاس")),
                         product.sizeChartUrl && React.createElement("button", {
                             type: "button",
                             onClick: () => { setChartError(false); setChartOpen(open => !open); },
                             "aria-expanded": chartOpen,
                             "aria-controls": chartOpen ? "product-size-chart" : undefined,
                             className: "rounded-lg bg-[#C9A227] px-3 py-2 text-sm font-bold text-[#22201E]"
-                        }, chartOpen ? "إخفاء جدول المقاسات" : "جدول المقاسات")),
+                        }, chartOpen ? t("إخفاء جدول المقاسات") : t("جدول المقاسات"))),
                     chartOpen && product.sizeChartUrl && React.createElement("div", { id: "product-size-chart", className: "mb-3" },
                         chartError
-                            ? React.createElement("p", { role: "status", className: "text-sm text-[#F0A0A0]" }, "تعذّر تحميل صورة جدول المقاسات.")
+                            ? React.createElement("p", { role: "status", className: "text-sm text-[#F0A0A0]" }, t("تعذّر تحميل صورة جدول المقاسات."))
                             : React.createElement("img", {
-                                src: product.sizeChartUrl, alt: "جدول المقاسات — " + product.name,
+                                src: product.sizeChartUrl, alt: t("جدول المقاسات — ") + product.name,
                                 onError: () => setChartError(true), className: "w-full rounded-lg"
                             })),
                     React.createElement("div", { className: "flex gap-2 flex-wrap" }, sizes.map(s => (React.createElement("button", { key: s, onClick: () => chooseSize(s), className: `px-3 py-1.5 rounded-lg text-sm font-bold ${size === s ? "bg-[#F5F3F0] text-[#22201E]" : "bg-[#332F2B] text-[#C4BDB4]"}` }, s))))),
                 colorsForSize.length > 1 && (React.createElement("div", null,
-                    React.createElement("p", { className: "text-sm text-[#A8A29A] mb-2" }, "\u0627\u0644\u0644\u0648\u0646"),
-                    React.createElement("div", { className: "flex gap-2 flex-wrap" }, colorsForSize.map(v => (React.createElement("button", { key: v.color, onClick: () => setColor(v.color), className: `px-3 py-1.5 rounded-lg text-sm font-bold ${color === v.color ? "bg-[#F5F3F0] text-[#22201E]" : "bg-[#332F2B] text-[#C4BDB4]"}` }, v.color)))))),
+                    React.createElement("p", { className: "text-sm text-[#A8A29A] mb-2" }, t("\u0627\u0644\u0644\u0648\u0646")),
+                    React.createElement("div", { className: "flex gap-2 flex-wrap" }, colorsForSize.map(v => (React.createElement("button", { key: v.color, onClick: () => setColor(v.color), className: `px-3 py-1.5 rounded-lg text-sm font-bold ${color === v.color ? "bg-[#F5F3F0] text-[#22201E]" : "bg-[#332F2B] text-[#C4BDB4]"}` }, t(v.color))))))),
                 React.createElement("div", { className: "flex items-center justify-between" },
                     React.createElement(StockBadge, { stock: available }),
                     React.createElement("div", { className: "flex items-center gap-3" },
@@ -768,11 +771,12 @@ function ProductModal({ product, cart, preferredSize, onClose, onAddToCart }) {
                         React.createElement("span", { className: "w-6 text-center font-bold text-[#F5F3F0]" }, qty),
                         React.createElement("button", { disabled: qty >= available, onClick: () => setQty(q => q + 1), className: "w-8 h-8 rounded-lg bg-[#332F2B] text-[#E7E3DE] disabled:opacity-30 flex items-center justify-center" },
                             React.createElement(Plus, { size: 16 })))),
-                inCart > 0 && React.createElement("p", { className: "text-xs text-[#8A847B] -mt-2" }, `\u0639\u0646\u062F\u0643 \u0628\u0627\u0644\u0633\u0644\u0629 \u0628\u0627\u0644\u0641\u0639\u0644: ${inCart}`),
-                React.createElement("button", { disabled: available <= 0 || !(product.price > 0), onClick: () => { onAddToCart({ productId: product.id, name: product.name, size, color, price: product.price, qty }); onClose(); }, className: "w-full py-3 rounded-xl bg-[#F5F3F0] hover:bg-white disabled:bg-[#332F2B] disabled:text-[#8A847B] text-[#22201E] font-display font-bold transition-colors" }, !(product.price > 0) ? "السعر غير محدد بعد" : available <= 0 ? "نفذ من المخزون" : "أضف للسلة")))));
+                inCart > 0 && React.createElement("p", { className: "text-xs text-[#8A847B] -mt-2" }, isEnglish ? `Already in your cart: ${inCart}` : `\u0639\u0646\u062F\u0643 \u0628\u0627\u0644\u0633\u0644\u0629 \u0628\u0627\u0644\u0641\u0639\u0644: ${inCart}`),
+                React.createElement("button", { disabled: available <= 0 || !(product.price > 0), onClick: () => { onAddToCart({ productId: product.id, name: product.name, size, color, price: product.price, qty }); onClose(); }, className: "w-full py-3 rounded-xl bg-[#F5F3F0] hover:bg-white disabled:bg-[#332F2B] disabled:text-[#8A847B] text-[#22201E] font-display font-bold transition-colors" }, !(product.price > 0) ? t("السعر غير محدد بعد") : available <= 0 ? t("نفذ من المخزون") : t("أضف للسلة"))))));
 }
 /* ============ سلة المشتريات ============ */
 function CartModal({ cart, products, onClose, onUpdateQty, onRemove, onCheckout }) {
+    const { t, formatPrice } = React.useContext(StoreLanguage);
     const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
     const stockFor = (item) => {
         const p = (products || []).find(p => p.id === item.productId);
@@ -782,20 +786,20 @@ function CartModal({ cart, products, onClose, onUpdateQty, onRemove, onCheckout 
     return (React.createElement("div", { className: "fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4", onClick: onClose },
         React.createElement("div", { className: "bg-[#2A2724] rounded-2xl max-w-md w-full ring-1 ring-[#3A3632] font-body max-h-[85vh] flex flex-col", onClick: e => e.stopPropagation() },
             React.createElement("div", { className: "flex items-center justify-between p-4 border-b border-[#3A3632]" },
-                React.createElement("h2", { className: "font-display font-bold text-[#F5F3F0] text-lg" }, "\u0633\u0644\u0629 \u0627\u0644\u0645\u0634\u062A\u0631\u064A\u0627\u062A"),
+                React.createElement("h2", { className: "font-display font-bold text-[#F5F3F0] text-lg" }, t("\u0633\u0644\u0629 \u0627\u0644\u0645\u0634\u062A\u0631\u064A\u0627\u062A")),
                 React.createElement("button", { onClick: onClose, className: "text-[#A8A29A] hover:text-[#F5F3F0]" },
                     React.createElement(X, { size: 20 }))),
             React.createElement("div", { className: "p-4 space-y-3 overflow-y-auto flex-1" },
-                cart.length === 0 && React.createElement("p", { className: "text-[#8A847B] text-center py-8" }, "\u0627\u0644\u0633\u0644\u0629 \u0641\u0627\u0631\u063A\u0629"),
+                cart.length === 0 && React.createElement("p", { className: "text-[#8A847B] text-center py-8" }, t("\u0627\u0644\u0633\u0644\u0629 \u0641\u0627\u0631\u063A\u0629")),
                 cart.map((item, idx) => (React.createElement("div", { key: idx, className: "flex items-center justify-between bg-[#332F2B] rounded-xl p-3" },
                     React.createElement("div", null,
                         React.createElement("p", { className: "font-bold text-[#F5F3F0] text-sm" }, item.name),
                         React.createElement("p", { className: "text-xs text-[#A8A29A]" },
                             item.size,
                             " \u00B7 ",
-                            item.color,
+                            t(item.color),
                             " \u00B7 ",
-                            fmt(item.price))),
+                            formatPrice(item.price))),
                     React.createElement("div", { className: "flex items-center gap-2" },
                         React.createElement("button", { onClick: () => onUpdateQty(idx, item.qty - 1), className: "w-7 h-7 rounded-lg bg-[#3A3632] text-[#E7E3DE] flex items-center justify-center" },
                             React.createElement(Minus, { size: 14 })),
@@ -806,12 +810,13 @@ function CartModal({ cart, products, onClose, onUpdateQty, onRemove, onCheckout 
                             React.createElement(Trash2, { size: 14 }))))))),
             cart.length > 0 && (React.createElement("div", { className: "p-4 border-t border-[#3A3632] space-y-3" },
                 React.createElement("div", { className: "flex items-center justify-between font-display font-bold text-lg" },
-                    React.createElement("span", { className: "text-[#C4BDB4]" }, "\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A"),
-                    React.createElement("span", { className: "text-[#C9A227]" }, fmt(total))),
-                React.createElement("button", { onClick: onCheckout, className: "w-full py-3 rounded-xl bg-[#F5F3F0] hover:bg-white text-[#22201E] font-display font-bold" }, "\u0625\u062A\u0645\u0627\u0645 \u0627\u0644\u0637\u0644\u0628"))))));
+                    React.createElement("span", { className: "text-[#C4BDB4]" }, t("\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A")),
+                    React.createElement("span", { className: "text-[#C9A227]" }, formatPrice(total))),
+                React.createElement("button", { onClick: onCheckout, className: "w-full py-3 rounded-xl bg-[#F5F3F0] hover:bg-white text-[#22201E] font-display font-bold" }, t("\u0625\u062A\u0645\u0627\u0645 \u0627\u0644\u0637\u0644\u0628")))))));
 }
 /* ============ نموذج إتمام الطلب ============ */
 function CheckoutModal({ cart, onClose, onSubmit }) {
+    const { t, formatPrice } = React.useContext(StoreLanguage);
     const [form, setForm] = useState({ name: "", phone: "", city: "", delivery: "", notes: "" });
     const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
     const phone = form.phone.trim()
@@ -823,33 +828,34 @@ function CheckoutModal({ cart, onClose, onSubmit }) {
     return (React.createElement("div", { className: "fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4", onClick: onClose },
         React.createElement("div", { className: "bg-[#2A2724] rounded-2xl max-w-md w-full ring-1 ring-[#3A3632] font-body", onClick: e => e.stopPropagation() },
             React.createElement("div", { className: "flex items-center justify-between p-4 border-b border-[#3A3632]" },
-                React.createElement("h2", { className: "font-display font-bold text-[#F5F3F0] text-lg" }, "\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062A\u0648\u0635\u064A\u0644"),
+                React.createElement("h2", { className: "font-display font-bold text-[#F5F3F0] text-lg" }, t("\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062A\u0648\u0635\u064A\u0644")),
                 React.createElement("button", { onClick: onClose, className: "text-[#A8A29A] hover:text-[#F5F3F0]" },
                     React.createElement(X, { size: 20 }))),
             React.createElement("div", { className: "p-4 space-y-3" },
-                React.createElement("input", { placeholder: "\u0627\u0644\u0627\u0633\u0645 \u0627\u0644\u0643\u0627\u0645\u0644", value: form.name, onChange: e => setForm({ ...form, name: e.target.value }), className: "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0] placeholder-[#7A746C] outline-none focus:ring-2 ring-[#5A544C]" }),
-                React.createElement("input", { placeholder: "\u0631\u0642\u0645 \u0627\u0644\u062C\u0648\u0627\u0644", type: "tel", autoComplete: "tel", value: form.phone, onChange: e => setForm({ ...form, phone: e.target.value }), className: "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0] placeholder-[#7A746C] outline-none focus:ring-2 ring-[#5A544C]" }),
-                React.createElement("input", { placeholder: "\u0627\u0644\u0645\u062F\u064A\u0646\u0629 / \u0627\u0644\u0639\u0646\u0648\u0627\u0646", value: form.city, onChange: e => setForm({ ...form, city: e.target.value }), className: "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0] placeholder-[#7A746C] outline-none focus:ring-2 ring-[#5A544C]" }),
-                form.phone.trim() && !validPhone && React.createElement("p", { className: "text-sm text-[#F2B8B8]" }, "أدخل رقم جوال عُماني صحيح من ٨ أرقام، ويمكنك إضافة ‎+968."),
-                !city && React.createElement("p", { className: "text-xs text-[#C4BDB4]" }, "المدينة أو العنوان مطلوب لإتمام الطلب."),
+                React.createElement("input", { placeholder: t("\u0627\u0644\u0627\u0633\u0645 \u0627\u0644\u0643\u0627\u0645\u0644"), value: form.name, onChange: e => setForm({ ...form, name: e.target.value }), className: "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0] placeholder-[#7A746C] outline-none focus:ring-2 ring-[#5A544C]" }),
+                React.createElement("input", { placeholder: t("\u0631\u0642\u0645 \u0627\u0644\u062C\u0648\u0627\u0644"), type: "tel", autoComplete: "tel", value: form.phone, onChange: e => setForm({ ...form, phone: e.target.value }), className: "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0] placeholder-[#7A746C] outline-none focus:ring-2 ring-[#5A544C]" }),
+                React.createElement("input", { placeholder: t("\u0627\u0644\u0645\u062F\u064A\u0646\u0629 / \u0627\u0644\u0639\u0646\u0648\u0627\u0646"), value: form.city, onChange: e => setForm({ ...form, city: e.target.value }), className: "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0] placeholder-[#7A746C] outline-none focus:ring-2 ring-[#5A544C]" }),
+                form.phone.trim() && !validPhone && React.createElement("p", { className: "text-sm text-[#F2B8B8]" }, t("أدخل رقم جوال عُماني صحيح من ٨ أرقام، ويمكنك إضافة ‎+968.")),
+                !city && React.createElement("p", { className: "text-xs text-[#C4BDB4]" }, t("المدينة أو العنوان مطلوب لإتمام الطلب.")),
                 React.createElement("label", { className: "block space-y-1 text-sm text-[#C4BDB4]" },
-                    React.createElement("span", null, "توصيل للمكتب / للمنزل"),
+                    React.createElement("span", null, t("توصيل للمكتب / للمنزل")),
                     React.createElement("select", {
                         value: form.delivery,
                         onChange: e => setForm({ ...form, delivery: e.target.value }),
                         className: "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0] outline-none focus:ring-2 ring-[#5A544C]"
                     },
-                        React.createElement("option", { value: "", disabled: true }, "اختر مكان التوصيل"),
-                        React.createElement("option", { value: "المكتب" }, "المكتب"),
-                        React.createElement("option", { value: "المنزل" }, "المنزل"))),
-                React.createElement("textarea", { placeholder: "\u0645\u0644\u0627\u062D\u0638\u0627\u062A (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)", value: form.notes, onChange: e => setForm({ ...form, notes: e.target.value }), rows: 2, className: "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0] placeholder-[#7A746C] outline-none focus:ring-2 ring-[#5A544C]" }),
+                        React.createElement("option", { value: "", disabled: true }, t("اختر مكان التوصيل")),
+                        React.createElement("option", { value: "المكتب" }, t("المكتب")),
+                        React.createElement("option", { value: "المنزل" }, t("المنزل")))),
+                React.createElement("textarea", { placeholder: t("\u0645\u0644\u0627\u062D\u0638\u0627\u062A (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)"), value: form.notes, onChange: e => setForm({ ...form, notes: e.target.value }), rows: 2, className: "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0] placeholder-[#7A746C] outline-none focus:ring-2 ring-[#5A544C]" }),
                 React.createElement("div", { className: "flex items-center justify-between font-display font-bold pt-2" },
-                    React.createElement("span", { className: "text-[#C4BDB4]" }, "\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A"),
-                    React.createElement("span", { className: "text-[#C9A227] text-lg" }, fmt(total))),
-                React.createElement("button", { disabled: !canSubmit, onClick: () => onSubmit({ ...form, name: form.name.trim(), phone, city }), className: "w-full py-3 rounded-xl bg-[#F5F3F0] hover:bg-white disabled:bg-[#332F2B] disabled:text-[#8A847B] text-[#22201E] font-display font-bold" }, "\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0637\u0644\u0628")))));
+                    React.createElement("span", { className: "text-[#C4BDB4]" }, t("\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A")),
+                    React.createElement("span", { className: "text-[#C9A227] text-lg" }, formatPrice(total))),
+                React.createElement("button", { disabled: !canSubmit, onClick: () => onSubmit({ ...form, name: form.name.trim(), phone, city }), className: "w-full py-3 rounded-xl bg-[#F5F3F0] hover:bg-white disabled:bg-[#332F2B] disabled:text-[#8A847B] text-[#22201E] font-display font-bold" }, t("\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0637\u0644\u0628"))))));
 }
 /* ============ تأكيد الطلب ============ */
 function OrderSuccessModal({ order, onClose }) {
+    const { t } = React.useContext(StoreLanguage);
     const waText = encodeURIComponent([
         `*LEGENDS | طلب جديد رقم ${order.id.slice(-5).replace(/^_/, "")}*`,
         "",
@@ -869,14 +875,14 @@ function OrderSuccessModal({ order, onClose }) {
         React.createElement("div", { className: "bg-[#2A2724] rounded-2xl max-w-sm w-full ring-1 ring-[#5A544C] p-6 text-center font-body space-y-4" },
             React.createElement("div", { className: "w-14 h-14 rounded-full bg-[#F5F3F0] flex items-center justify-center mx-auto" },
                 React.createElement(Check, { className: "text-[#F5F3F0]", size: 28 })),
-            React.createElement("h2", { className: "font-display font-bold text-[#F5F3F0] text-xl" }, "\u062A\u0645 \u0627\u0633\u062A\u0644\u0627\u0645 \u0637\u0644\u0628\u0643!"),
+            React.createElement("h2", { className: "font-display font-bold text-[#F5F3F0] text-xl" }, t("\u062A\u0645 \u0627\u0633\u062A\u0644\u0627\u0645 \u0637\u0644\u0628\u0643!")),
             React.createElement("p", { className: "text-[#A8A29A] text-sm" },
-                "\u0631\u0642\u0645 \u0627\u0644\u0637\u0644\u0628 ",
+                t("\u0631\u0642\u0645 \u0627\u0644\u0637\u0644\u0628 "),
                 React.createElement("span", { className: "text-[#C9A227] font-bold" },
                     "#",
                     order.id.slice(-5))),
-            React.createElement("a", { href: `https://wa.me/${STORE_WHATSAPP}?text=${waText}`, target: "_blank", rel: "noreferrer", className: "block w-full py-3 rounded-xl bg-[#F5F3F0] hover:bg-white text-[#22201E] font-bold" }, "\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0637\u0644\u0628 \u0639\u0628\u0631 \u0648\u0627\u062A\u0633\u0627\u0628"),
-            React.createElement("button", { onClick: onClose, className: "block w-full py-3 rounded-xl bg-[#332F2B] text-[#E7E3DE] font-bold" }, "\u0645\u062A\u0627\u0628\u0639\u0629 \u0627\u0644\u062A\u0633\u0648\u0642"))));
+            React.createElement("a", { href: `https://wa.me/${STORE_WHATSAPP}?text=${waText}`, target: "_blank", rel: "noreferrer", className: "block w-full py-3 rounded-xl bg-[#F5F3F0] hover:bg-white text-[#22201E] font-bold" }, t("\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0637\u0644\u0628 \u0639\u0628\u0631 \u0648\u0627\u062A\u0633\u0627\u0628")),
+            React.createElement("button", { onClick: onClose, className: "block w-full py-3 rounded-xl bg-[#332F2B] text-[#E7E3DE] font-bold" }, t("\u0645\u062A\u0627\u0628\u0639\u0629 \u0627\u0644\u062A\u0633\u0648\u0642")))));
 }
 /* ============ واجهة المتجر ============ */
 function useReveal() {
@@ -900,6 +906,7 @@ function useReveal() {
 }
 
 function GenderCards({ products, onPick }) {
+    const { t, isEnglish } = React.useContext(StoreLanguage);
     const counts = useMemo(() => {
         const m = {};
         for (const g of LANDING_PAGES) m[g] = 0;
@@ -928,9 +935,9 @@ function GenderCards({ products, onPick }) {
             },
                 React.createElement("div", { className: `absolute inset-0 bg-gradient-to-br ${st.grad} opacity-60 group-hover:opacity-100 transition-opacity` }),
                 React.createElement("div", { className: "relative" },
-                    React.createElement("span", { className: "block font-display font-black text-3xl md:text-4xl text-[#2A2420]" }, g),
-                    React.createElement("span", { className: `block font-body text-xs mt-2 ${st.accent}` }, `${counts[g] || 0} منتج`),
-                    React.createElement("span", { className: "block font-body text-[11px] mt-4 text-[#7A7368] group-hover:text-[#2A2420] transition-colors" }, "تصفّح الآن ←")
+                    React.createElement("span", { className: "block font-display font-black text-3xl md:text-4xl text-[#2A2420]" }, t(g)),
+                    React.createElement("span", { className: `block font-body text-xs mt-2 ${st.accent}` }, isEnglish ? `${counts[g] || 0} items` : `${counts[g] || 0} منتج`),
+                    React.createElement("span", { className: "block font-body text-[11px] mt-4 text-[#7A7368] group-hover:text-[#2A2420] transition-colors" }, t("تصفّح الآن ←"))
                 )
             );
         })
@@ -938,12 +945,13 @@ function GenderCards({ products, onPick }) {
 }
 
 function LandingView({ products, stockReady, onPick }) {
+    const { t } = React.useContext(StoreLanguage);
     useReveal();
 
     const STATS = [
-        { n: stockReady ? products.reduce((sum, product) => sum + totalStock(product), 0).toLocaleString("ar-OM") : "…", l: "قطعة متوفرة" },
-        { n: "١٠٠٪", l: "جودة مضمونة" },
-        { n: "عُمان", l: "توصيل داخل السلطنة" },
+        { n: stockReady ? products.reduce((sum, product) => sum + totalStock(product), 0).toLocaleString("ar-OM") : "…", l: t("قطعة متوفرة") },
+        { n: t("١٠٠٪"), l: t("جودة مضمونة") },
+        { n: t("عُمان"), l: t("توصيل داخل السلطنة") },
     ];
 
     // صور مربعات "قصتنا" (بالترتيب 01، 02، 03) — غيّر الاسم أو موضع القص من هنا
@@ -954,16 +962,16 @@ function LandingView({ products, stockReady, onPick }) {
     ];
     const STORY = [
         {
-            t: "بدأنا من شغف",
-            d: "legends_style ما بدأ كمشروع تجاري، بدأ كحب لكرة القدم ولقميص يحمل ذكرى مباراة، هدف، أو لاعب صار أسطورة."
+            t: t("بدأنا من شغف"),
+            d: t("legends_style ما بدأ كمشروع تجاري، بدأ كحب لكرة القدم ولقميص يحمل ذكرى مباراة، هدف، أو لاعب صار أسطورة.")
         },
         {
-            t: "نختار بعناية",
-            d: "كل قطعة تمر علينا قبل ما توصلك — خامة، طباعة، ومقاسات مضبوطة. ما نبيع إلا اللي نلبسه بأنفسنا."
+            t: t("نختار بعناية"),
+            d: t("كل قطعة تمر علينا قبل ما توصلك — خامة، طباعة، ومقاسات مضبوطة. ما نبيع إلا اللي نلبسه بأنفسنا.")
         },
         {
-            t: "قريبين منك",
-            d: "طلبك يوصلك داخل السلطنة، وتقدر تتواصل معنا مباشرة على واتساب بأي وقت — بدون تعقيد وبدون وسطاء."
+            t: t("قريبين منك"),
+            d: t("طلبك يوصلك داخل السلطنة، وتقدر تتواصل معنا مباشرة على واتساب بأي وقت — بدون تعقيد وبدون وسطاء.")
         },
     ];
 
@@ -1009,7 +1017,7 @@ function LandingView({ products, stockReady, onPick }) {
                     "LEGENDS",
                     React.createElement("span", { className: "text-[#C9A227]" }, "_"),
                     "STYLE"),
-                React.createElement("p", { className: "font-body text-[#6B6358] mt-3 text-base md:text-lg" }, STORE_TAGLINE),
+                React.createElement("p", { className: "font-body text-[#6B6358] mt-3 text-base md:text-lg" }, t(STORE_TAGLINE)),
                 React.createElement("div", { className: "mx-auto mt-5 h-px w-28 bg-gradient-to-r from-transparent via-[#C9A227]/70 to-transparent" })
             ),
             React.createElement("div", { className: "relative z-10 grid grid-cols-3 gap-5 md:gap-10 mt-12 ls-rise ls-d2" },
@@ -1019,7 +1027,7 @@ function LandingView({ products, stockReady, onPick }) {
                 ))
             ),
             React.createElement("div", { className: "absolute bottom-8 left-0 right-0 z-10 flex flex-col items-center gap-2 ls-rise ls-d5" },
-                React.createElement("span", { className: "font-body text-[11px] text-[#7A7368] tracking-widest" }, "انزل للأسفل"),
+                React.createElement("span", { className: "font-body text-[11px] text-[#7A7368] tracking-widest" }, t("انزل للأسفل")),
                 React.createElement("div", { className: "ls-mouse" }, React.createElement("div", { className: "ls-wheel" }))
             )
         ),
@@ -1027,8 +1035,8 @@ function LandingView({ products, stockReady, onPick }) {
         // ===== 2) القسم الثاني: قصتنا =====
         React.createElement("section", { className: "relative px-5 py-24 md:py-32 max-w-5xl mx-auto" },
             React.createElement("div", { className: "text-center mb-14" },
-                React.createElement("p", { className: "rv font-body text-[#9A7B12] text-xs tracking-[0.3em] mb-3" }, "من نحن"),
-                React.createElement("h2", { className: "rv rv-d1 font-display font-black text-[#2A2420] text-3xl md:text-5xl leading-tight" }, "قصتنا"),
+                React.createElement("p", { className: "rv font-body text-[#9A7B12] text-xs tracking-[0.3em] mb-3" }, t("من نحن")),
+                React.createElement("h2", { className: "rv rv-d1 font-display font-black text-[#2A2420] text-3xl md:text-5xl leading-tight" }, t("قصتنا")),
                 React.createElement("div", { className: "rv rv-d2 mx-auto mt-5 h-px w-20 bg-gradient-to-r from-transparent via-[#C9A227]/60 to-transparent" })
             ),
             React.createElement("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-5" },
@@ -1050,12 +1058,12 @@ function LandingView({ products, stockReady, onPick }) {
         React.createElement("section", { className: "relative px-5 pb-28 pt-4 md:pt-10" },
             React.createElement("div", { className: "ls-glow" }),
             React.createElement("div", { className: "relative max-w-5xl mx-auto text-center" },
-                React.createElement("h2", { className: "rv font-display font-black text-[#2A2420] text-3xl md:text-5xl" }, "وش تدوّر عليه؟"),
-                React.createElement("p", { className: "rv rv-d1 font-body text-[#7A7368] text-sm mt-3 mb-12" }, "اختر القسم وابدأ التصفّح"),
+                React.createElement("h2", { className: "rv font-display font-black text-[#2A2420] text-3xl md:text-5xl" }, t("وش تدوّر عليه؟")),
+                React.createElement("p", { className: "rv rv-d1 font-body text-[#7A7368] text-sm mt-3 mb-12" }, t("اختر القسم وابدأ التصفّح")),
                 React.createElement(GenderCards, { products: products, onPick: onPick }),
                 React.createElement("div", { className: "rv rv-d4 font-body text-xs text-[#6B6358] mt-16 flex flex-wrap gap-x-5 gap-y-1 justify-center" },
                     React.createElement("a", { href: "https://wa.me/" + STORE_WHATSAPP, target: "_blank", rel: "noreferrer", className: "hover:text-[#2A2420]" },
-                        "واتساب: ",
+                        t("واتساب: "),
                         React.createElement("span", { dir: "ltr", style: { unicodeBidi: "isolate" } }, "+968 7711 6435")),
                     React.createElement("a", { href: "mailto:" + STORE_EMAIL, className: "hover:text-[#2A2420]" }, STORE_EMAIL)
                 )
@@ -1065,6 +1073,7 @@ function LandingView({ products, stockReady, onPick }) {
 }
 
 function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refreshProducts, gender, stockReady, onBack }) {
+    const { t, isEnglish } = React.useContext(StoreLanguage);
     const [search, setSearch] = useState("");
     const [category, setCategory] = useState(gender === "رجال" ? null : "الكل");
     const [selectedSize, setSelectedSize] = useState("");
@@ -1128,7 +1137,7 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
     const filtered = useMemo(() => {
         if (shopBySize && !selectedSize) return [];
         const query = search.trim();
-        return categoryProducts.filter(p => p.name.includes(query) &&
+        return categoryProducts.filter(p => p.name.toLowerCase().includes(query.toLowerCase()) &&
             (!selectedSize || p.variants.some(v => sizeFilterValue(v.size) === selectedSize && v.stock > 0)));
     }, [categoryProducts, search, selectedSize, shopBySize]);
     const addToCart = (item) => {
@@ -1175,9 +1184,9 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
         catch (e) {
             const msg = (e && e.message) || String(e);
             if (/Insufficient|not found/i.test(msg)) {
-                alert("عذراً، إحدى القطع نفدت للتو. حدّث الصفحة وراجع سلتك.");
+                alert(t("عذراً، إحدى القطع نفدت للتو. حدّث الصفحة وراجع سلتك."));
             } else {
-                alert("تعذّر إتمام الطلب حالياً: " + msg);
+                alert(t("تعذّر إتمام الطلب حالياً: ") + msg);
             }
             return;
         }
@@ -1192,7 +1201,7 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
             React.createElement("div", { className: "max-w-5xl mx-auto px-4 py-3 flex items-center justify-between" },
                 React.createElement("div", { className: "flex items-center gap-3" },
                     React.createElement("button", { onClick: gender === "رجال" && !showMenSections ? () => chooseMenSection(null) : onBack, className: "flex items-center gap-1 text-xs font-body text-[#A8A29A] hover:text-[#F5F3F0] bg-[#2A2724] ring-1 ring-[#3A3632] rounded-lg px-2.5 py-1.5" },
-                        React.createElement(ChevronLeft, { size: 14 }), showMenSections || shopBySize ? "الرئيسية" : gender),
+                        React.createElement(ChevronLeft, { size: 14, className: isEnglish ? undefined : "rotate-180" }), showMenSections || shopBySize ? t("الرئيسية") : t(gender)),
                     React.createElement("span", { className: "font-display font-black text-[#F5F3F0] text-xl tracking-tight" },
                         "LEGENDS",
                         React.createElement("span", { className: "text-[#C9A227]" }, "_"),
@@ -1207,13 +1216,13 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
                 style: sectionCover ? { backgroundImage: `linear-gradient(rgba(24, 22, 20, .78), rgba(24, 22, 20, .88)), url("${sectionCover}")` } : undefined
             }),
             React.createElement("div", { className: "relative max-w-5xl mx-auto px-4 py-14 text-center" },
-                React.createElement("p", { className: "font-body text-[#C9A227] text-sm tracking-widest mb-2" }, GENDER_TAGLINE[gender] || ""),
-                React.createElement("h1", { className: "font-display font-black text-4xl md:text-6xl text-[#F5F3F0] leading-tight" }, shopBySize ? SIZE_SHOP : gender === "رجال" ? (category || gender) : STORE_TAGLINE),
+                React.createElement("p", { className: "font-body text-[#C9A227] text-sm tracking-widest mb-2" }, t(GENDER_TAGLINE[gender] || "")),
+                React.createElement("h1", { className: "font-display font-black text-4xl md:text-6xl text-[#F5F3F0] leading-tight" }, t(shopBySize ? SIZE_SHOP : gender === "رجال" ? (category || gender) : STORE_TAGLINE)),
                 React.createElement("div", { className: "font-body text-sm text-[#A8A29A] mt-4 flex flex-wrap gap-x-5 gap-y-1 justify-center" },
-                    React.createElement("a", { href: "https://wa.me/" + STORE_WHATSAPP, target: "_blank", rel: "noreferrer", className: "hover:text-[#F5F3F0]" }, "\u0648\u0627\u062A\u0633\u0627\u0628: ", React.createElement("span", { dir: "ltr", style: { unicodeBidi: "isolate" } }, "+968 7711 6435")),
+                    React.createElement("a", { href: "https://wa.me/" + STORE_WHATSAPP, target: "_blank", rel: "noreferrer", className: "hover:text-[#F5F3F0]" }, t("\u0648\u0627\u062A\u0633\u0627\u0628: "), React.createElement("span", { dir: "ltr", style: { unicodeBidi: "isolate" } }, "+968 7711 6435")),
                     React.createElement("a", { href: "mailto:" + STORE_EMAIL, className: "hover:text-[#F5F3F0]" }, STORE_EMAIL)
                 ),
-                React.createElement("p", { className: "font-body text-[#A8A29A] mt-3" }, "\u0643\u0644 \u0642\u0637\u0639\u0629 \u0628\u0645\u0642\u0627\u0633\u0627\u062A \u0648\u0623\u0644\u0648\u0627\u0646 \u0645\u062A\u0639\u062F\u062F\u0629\u060C \u0648\u0627\u0644\u0645\u062E\u0632\u0648\u0646 \u0645\u062D\u062F\u062B \u0644\u062D\u0638\u0629 \u0628\u0644\u062D\u0638\u0629"),
+                React.createElement("p", { className: "font-body text-[#A8A29A] mt-3" }, t("\u0643\u0644 \u0642\u0637\u0639\u0629 \u0628\u0645\u0642\u0627\u0633\u0627\u062A \u0648\u0623\u0644\u0648\u0627\u0646 \u0645\u062A\u0639\u062F\u062F\u0629\u060C \u0648\u0627\u0644\u0645\u062E\u0632\u0648\u0646 \u0645\u062D\u062F\u062B \u0644\u062D\u0638\u0629 \u0628\u0644\u062D\u0638\u0629")),
                 showSizeShortcut && React.createElement("button", {
                     type: "button",
                     onClick: () => {
@@ -1221,7 +1230,7 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
                         setOpenSizeFilter(true);
                     },
                     className: "mt-5 min-h-11 rounded-xl bg-[#F1C64A] px-6 py-3 font-body font-bold text-[#22201E] hover:bg-[#FFDA6B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#F1C64A]"
-                }, SIZE_SHOP))),
+                }, t(SIZE_SHOP)))),
         showMenSections
             ? React.createElement("div", { className: "max-w-5xl mx-auto grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 px-4 py-6" },
                 ["الكل", ...SECTIONS["رجال"].map(section => section.name)].map(name =>
@@ -1233,23 +1242,23 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
                         style: { backgroundImage: `linear-gradient(180deg, transparent 32%, rgba(18, 16, 14, .96) 100%), url("${MEN_SECTION_COVERS[name] || MEN_SECTION_COVERS["نسخة اللاعبين"]}")`,
                             backgroundSize: name === "صيفي" ? "cover, 112% auto" : undefined,
                             backgroundPosition: name === "صيفي" ? "center, center 28%" : undefined }
-                    }, name)))
+                    }, t(name))))
             : React.createElement("div", { className: "max-w-5xl mx-auto px-4 py-6 space-y-4" },
             React.createElement("div", { className: "flex items-center gap-2 bg-[#2A2724] rounded-xl px-3 py-2.5 ring-1 ring-[#3A3632]" },
                 React.createElement(Search, { size: 18, className: "text-[#8A847B]" }),
-                React.createElement("input", { value: search, onChange: e => setSearch(e.target.value), placeholder: "\u0627\u0628\u062D\u062B \u0639\u0646 \u0645\u0646\u062A\u062C...", className: "bg-transparent outline-none text-[#F5F3F0] placeholder-[#7A746C] flex-1 font-body" })),
-            gender !== "رجال" && React.createElement("div", { className: "flex gap-2 overflow-x-auto pb-1" }, ["الكل", ...filters.map(f => f.label)].map(c => (React.createElement("button", { key: c, onClick: () => { setCategory(c); setSelectedSize(""); }, className: `whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-bold font-body ${category === c ? "bg-[#F5F3F0] text-[#22201E]" : "bg-[#2A2724] text-[#A8A29A] ring-1 ring-[#3A3632]"}` }, c)))),
+                React.createElement("input", { value: search, onChange: e => setSearch(e.target.value), placeholder: t("\u0627\u0628\u062D\u062B \u0639\u0646 \u0645\u0646\u062A\u062C..."), className: "bg-transparent outline-none text-[#F5F3F0] placeholder-[#7A746C] flex-1 font-body" })),
+            gender !== "رجال" && React.createElement("div", { className: "flex gap-2 overflow-x-auto pb-1" }, ["الكل", ...filters.map(f => f.label)].map(c => (React.createElement("button", { key: c, onClick: () => { setCategory(c); setSelectedSize(""); }, className: `whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-bold font-body ${category === c ? "bg-[#F5F3F0] text-[#22201E]" : "bg-[#2A2724] text-[#A8A29A] ring-1 ring-[#3A3632]"}` }, t(c))))),
             category !== "أحذية وإكسسوارات" && React.createElement("div", { className: "flex flex-wrap items-center gap-3 font-body" },
-                React.createElement("label", { htmlFor: "catalog-size-filter", className: "text-sm font-bold text-[#F5F3F0]" }, "فلترة حسب المقاس"),
+                React.createElement("label", { htmlFor: "catalog-size-filter", className: "text-sm font-bold text-[#F5F3F0]" }, t("فلترة حسب المقاس")),
                 React.createElement("select", { id: "catalog-size-filter", ref: sizeFilterRef, value: selectedSize, onChange: e => setSelectedSize(e.target.value), disabled: !stockReady || !sizeOptions.length, className: "min-h-11 rounded-xl bg-[#2A2724] px-3 text-[#F5F3F0] ring-1 ring-[#3A3632] focus-visible:ring-[#C9A227] disabled:opacity-50" },
-                    React.createElement("option", { value: "" }, shopBySize ? "اختر مقاسك" : "كل المقاسات"),
+                    React.createElement("option", { value: "" }, shopBySize ? t("اختر مقاسك") : t("كل المقاسات")),
                     (selectedSize && !sizeOptions.includes(selectedSize) ? [selectedSize, ...sizeOptions] : sizeOptions).map(size =>
                         React.createElement("option", { key: size, value: size }, size))),
-                selectedSize && React.createElement("button", { type: "button", onClick: () => setSelectedSize(""), className: "min-h-11 px-2 text-sm text-[#E7E3DE] underline" }, "إلغاء الفلتر"),
-                selectedSize && stockReady && React.createElement("span", { role: "status", className: "text-sm text-[#A8A29A]" }, `${filtered.length.toLocaleString("ar-OM")} نتيجة`)),
+                selectedSize && React.createElement("button", { type: "button", onClick: () => setSelectedSize(""), className: "min-h-11 px-2 text-sm text-[#E7E3DE] underline" }, t("إلغاء الفلتر")),
+                selectedSize && stockReady && React.createElement("span", { role: "status", className: "text-sm text-[#A8A29A]" }, isEnglish ? `${filtered.length.toLocaleString("en-OM")} results` : `${filtered.length.toLocaleString("ar-OM")} نتيجة`)),
             React.createElement("div", { className: "grid grid-cols-2 md:grid-cols-3 gap-4 pt-2" },
                 filtered.map(p => React.createElement(ProductCard, { key: p.id, product: p, onOpen: setOpenProduct })),
-                stockReady && filtered.length === 0 && React.createElement("p", { className: "col-span-full text-center text-[#8A847B] py-12" }, selectedSize ? `ما فيه منتجات متوفرة بمقاس ${selectedSize} ضمن النتائج` : shopBySize ? "اختر مقاسك عشان تشوف المتوفر" : (category !== "الكل" && !search.trim() && (SECTIONS[gender] || []).some(sc => sc.name === category)) ? "قريبًا — نجهّز منتجات هذا القسم" : "\u0645\u0627 \u0641\u064A\u0647 \u0645\u0646\u062A\u062C\u0627\u062A \u0645\u0637\u0627\u0628\u0642\u0629"))),
+                stockReady && filtered.length === 0 && React.createElement("p", { className: "col-span-full text-center text-[#8A847B] py-12" }, selectedSize ? (isEnglish ? `No products in stock in size ${selectedSize}` : `ما فيه منتجات متوفرة بمقاس ${selectedSize} ضمن النتائج`) : shopBySize ? t("اختر مقاسك عشان تشوف المتوفر") : (category !== "الكل" && !search.trim() && (SECTIONS[gender] || []).some(sc => sc.name === category)) ? t("قريبًا — نجهّز منتجات هذا القسم") : t("\u0645\u0627 \u0641\u064A\u0647 \u0645\u0646\u062A\u062C\u0627\u062A \u0645\u0637\u0627\u0628\u0642\u0629")))),
         openProduct && React.createElement(ProductModal, { product: openProduct, cart: cart, preferredSize: selectedSize, onClose: () => setOpenProduct(null), onAddToCart: addToCart }),
         showCart && React.createElement(CartModal, { cart: cart, products: products, onClose: () => setShowCart(false), onUpdateQty: updateQty, onRemove: removeItem, onCheckout: () => { setShowCart(false); setShowCheckout(true); } }),
         showCheckout && React.createElement(CheckoutModal, { cart: cart, onClose: () => setShowCheckout(false), onSubmit: submitOrder }),
@@ -1619,7 +1628,123 @@ function AdminGate({ onSuccess, onCancel }) {
             React.createElement("button", { type: "submit", disabled: busy, className: "w-full py-2.5 rounded-xl bg-[#F5F3F0] text-[#22201E] font-bold disabled:opacity-60" }, busy ? "..." : "دخول"))));
 }
 /* ============ التطبيق الرئيسي ============ */
+const ENGLISH_LABELS = {
+    "نفذ": "Sold out",
+    "آخر قطعة": "Last one",
+    "متوفر": "In stock",
+    "عرض −": "Save ",
+    "عرض": "Sale",
+    "السعر غير محدد": "Price unavailable",
+    "السعر غير محدد بعد": "Price unavailable",
+    "المقاس": "Size",
+    "إخفاء جدول المقاسات": "Hide size chart",
+    "جدول المقاسات": "Size chart",
+    "تعذّر تحميل صورة جدول المقاسات.": "Could not load the size chart.",
+    "جدول المقاسات — ": "Size chart for ",
+    "اللون": "Colour",
+    "نفذ من المخزون": "Out of stock",
+    "أضف للسلة": "Add to cart",
+    "سلة المشتريات": "Shopping cart",
+    "السلة فارغة": "Your cart is empty",
+    "الإجمالي": "Total",
+    "إتمام الطلب": "Checkout",
+    "بيانات التوصيل": "Delivery details",
+    "الاسم الكامل": "Full name",
+    "رقم الجوال": "Mobile number",
+    "المدينة / العنوان": "City / address",
+    "أدخل رقم جوال عُماني صحيح من ٨ أرقام، ويمكنك إضافة ‎+968.": "Enter a valid 8-digit Omani mobile number. You can include +968.",
+    "المدينة أو العنوان مطلوب لإتمام الطلب.": "Enter your city or address to place your order.",
+    "توصيل للمكتب / للمنزل": "Delivery destination",
+    "اختر مكان التوصيل": "Choose a delivery destination",
+    "المكتب": "Office",
+    "المنزل": "Home",
+    "ملاحظات (اختياري)": "Notes (optional)",
+    "تأكيد الطلب": "Place order",
+    "تم استلام طلبك!": "We received your order!",
+    "رقم الطلب ": "Order number ",
+    "تأكيد الطلب عبر واتساب": "Confirm via WhatsApp",
+    "متابعة التسوق": "Continue shopping",
+    "تصفّح الآن ←": "Shop now",
+    "قطعة متوفرة": "Items in stock",
+    "١٠٠٪": "100%",
+    "جودة مضمونة": "Quality guaranteed",
+    "عُمان": "Oman",
+    "توصيل داخل السلطنة": "Delivery across Oman",
+    "بدأنا من شغف": "It started with a passion",
+    "legends_style ما بدأ كمشروع تجاري، بدأ كحب لكرة القدم ولقميص يحمل ذكرى مباراة، هدف، أو لاعب صار أسطورة.": "LEGENDS began with a love for football and the shirts that bring back memories of a match, a goal or a legendary player.",
+    "نختار بعناية": "Selected with care",
+    "كل قطعة تمر علينا قبل ما توصلك — خامة، طباعة، ومقاسات مضبوطة. ما نبيع إلا اللي نلبسه بأنفسنا.": "We check the fabric, prints and fit before each item reaches you. We sell pieces we would wear ourselves.",
+    "قريبين منك": "Here to help",
+    "طلبك يوصلك داخل السلطنة، وتقدر تتواصل معنا مباشرة على واتساب بأي وقت — بدون تعقيد وبدون وسطاء.": "We deliver across Oman. You can reach us directly on WhatsApp whenever you need help.",
+    "انزل للأسفل": "Scroll down",
+    "من نحن": "About us",
+    "قصتنا": "Our story",
+    "وش تدوّر عليه؟": "What are you looking for?",
+    "اختر القسم وابدأ التصفّح": "Choose a department to start shopping",
+    "واتساب: ": "WhatsApp: ",
+    "الرئيسية": "Home",
+    "كل قطعة بمقاسات وألوان متعددة، والمخزون محدث لحظة بلحظة": "Shop by size and colour with up-to-date availability",
+    "ابحث عن منتج...": "Search products…",
+    "فلترة حسب المقاس": "Filter by size",
+    "اختر مقاسك": "Choose your size",
+    "كل المقاسات": "All sizes",
+    "إلغاء الفلتر": "Clear filter",
+    "اختر مقاسك عشان تشوف المتوفر": "Choose a size to see what is in stock",
+    "قريبًا — نجهّز منتجات هذا القسم": "Coming soon",
+    "ما فيه منتجات مطابقة": "No matching products",
+    "جاري تحميل المنتجات…": "Loading products…",
+    "تعذّر تحميل أحدث بيانات المنتجات.": "Could not load the latest products.",
+    "إعادة المحاولة": "Try again",
+    "عذراً، إحدى القطع نفدت للتو. حدّث الصفحة وراجع سلتك.": "An item just sold out. Refresh the page and check your cart.",
+    "تعذّر إتمام الطلب حالياً: ": "Could not place the order: ",
+    "أساطير الملعب تلبس هنا": "Football starts here",
+    "تسوّق حسب مقاسك": "Shop by size",
+    "الكل": "All",
+    "رجال": "Men",
+    "نساء": "Women",
+    "أطفال": "Kids",
+    "عروض": "Offers",
+    "نسخة اللاعبين": "Player Edition",
+    "نسخة خاصة": "Special Edition",
+    "الأوفر سايز": "Oversized",
+    "أوفر سايز": "Oversized",
+    "نسخة الجماهير": "Fan Edition",
+    "أطقم تدريب قصيرة": "Short Training Sets",
+    "أطقم تدريب طويلة": "Long Training Sets",
+    "قمصان أكمام طويلة": "Long-Sleeve Jerseys",
+    "أكمام طويلة": "Long Sleeves",
+    "أحذية وإكسسوارات": "Footwear & Accessories",
+    "أحذية": "Footwear",
+    "إكسسوارات": "Accessories",
+    "صيفي": "Summer Sets",
+    "كاچوال": "Casual",
+    "كاجوال": "Casual",
+    "شورتات": "Shorts",
+    "كلاسيك": "Classic Jerseys",
+    "نسائي": "Women",
+    "ملابس رياضية": "Sportswear",
+    "خصومات على قطع مختارة · لفترة محدودة": "Limited-time savings on selected items",
+    "قمصان الأندية والمنتخبات · ملابس الملاعب": "Club and national team jerseys · Football wear",
+    "تشكيلة نسائية رياضية بلمسة أنيقة": "Women's sportswear",
+    "نجوم المستقبل يلبسون هنا": "Sportswear for future stars",
+    "عادي": "Standard",
+    "أسود": "Black",
+    "أبيض": "White",
+    "كحلي": "Navy",
+    "أحمر": "Red",
+    "أزرق": "Blue",
+    "أخضر": "Green",
+    "وردي": "Pink",
+    "رمادي": "Grey"
+};
+const StoreLanguage = React.createContext(null);
+
 function App() {
+    const [language, setLanguage] = useState(() => {
+        try { return localStorage.getItem("legends-language") === "en" ? "en" : "ar"; }
+        catch { return "ar"; }
+    });
+
     const [products, setProducts] = useState([]);
     const [orders, setOrders] = useState([]);
     const [cart, setCart] = useState([]);
@@ -1659,12 +1784,31 @@ function App() {
         }
         catch (e) { }
     };
-    return (React.createElement("div", { dir: "rtl" },
+    const isEnglish = view === "store" && !showGate && language === "en";
+    const t = (label) => isEnglish && Object.prototype.hasOwnProperty.call(ENGLISH_LABELS, label) ? ENGLISH_LABELS[label] : label;
+    const formatPrice = isEnglish ? (price) => `${price} OMR` : fmt;
+    useEffect(() => {
+        document.documentElement.lang = isEnglish ? "en" : "ar";
+        document.documentElement.dir = isEnglish ? "ltr" : "rtl";
+    }, [isEnglish]);
+    const toggleLanguage = () => {
+        const next = language === "en" ? "ar" : "en";
+        setLanguage(next);
+        try { localStorage.setItem("legends-language", next); } catch {}
+    };
+    return React.createElement(StoreLanguage.Provider, { value: { t, isEnglish, formatPrice } },
+      React.createElement("div", { dir: isEnglish ? "ltr" : "rtl" },
         React.createElement(GlobalStyle, null),
-        loading && React.createElement("div", { role: "status", className: "relative z-40 bg-[#2A2724] p-2 text-center text-sm text-[#F5F3F0]" }, "جاري تحميل المنتجات…"),
+        view === "store" && !showGate && React.createElement("button", {
+            type: "button",
+            onClick: toggleLanguage,
+            lang: isEnglish ? "ar" : "en",
+            className: "fixed bottom-4 right-4 z-40 min-h-11 rounded-full bg-[#F1C64A] px-4 font-body text-sm font-bold text-[#22201E] shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+        }, isEnglish ? "العربية" : "English"),
+        loading && React.createElement("div", { role: "status", className: "relative z-40 bg-[#2A2724] p-2 text-center text-sm text-[#F5F3F0]" }, t("جاري تحميل المنتجات…")),
         productLoadError && React.createElement("div", { role: "alert", className: "relative z-40 flex flex-wrap items-center justify-center gap-3 bg-[#4A3521] p-3 text-sm text-[#F5F3F0]" },
-            "تعذّر تحميل أحدث بيانات المنتجات.",
-            React.createElement("button", { type: "button", onClick: refreshProducts, className: "rounded-lg bg-[#F5F3F0] px-3 py-1.5 font-bold text-[#22201E]" }, "إعادة المحاولة")),
+            t("تعذّر تحميل أحدث بيانات المنتجات."),
+            React.createElement("button", { type: "button", onClick: refreshProducts, className: "rounded-lg bg-[#F5F3F0] px-3 py-1.5 font-bold text-[#22201E]" }, t("إعادة المحاولة"))),
         saveError && React.createElement("div", { className: "fixed bottom-4 right-4 left-4 md:left-auto md:w-96 z-[9999] bg-[#3A1D1D] ring-1 ring-[#6A3232] text-[#F2B8B8] rounded-xl p-4 font-body text-sm shadow-lg" },
             React.createElement("div", { className: "font-bold mb-1" }, "لم يتم الحفظ في قاعدة البيانات"),
             React.createElement("div", { className: "text-xs opacity-90 break-words" }, saveError),
