@@ -12,6 +12,14 @@
 <meta property="og:description" content="قمصان الأندية والمنتخبات العالمية وملابس رياضية أصلية، بمقاسات وألوان متعددة، توصيل داخل عُمان." />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="ar_OM" />
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="theme-color" content="#22201E" />
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="LEGENDS" />
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
@@ -294,6 +302,7 @@ async function bundledImage(id) {
 
 // ===== قراءة المنتجات والصور من Supabase على دفعات =====
 let OFFERS_SUPPORTED = false;
+let IMAGE_COLUMNS_SUPPORTED = false;
 async function loadProductsFromDB() {
     const fetchAll = async (query) => {
         const out = [];
@@ -321,14 +330,22 @@ async function loadProductsFromDB() {
         .then(rows => { if (generation === fallbackGeneration) currentFallbackIds = new Set(rows.map(row => row.id)); })
         .catch(() => {});
     let rows;
+    const columnMissing = (e, names) => { const m = e instanceof Error ? e.message : String(e); return /42703|PGRST204/.test(m) && names.test(m); };
+    const order = "&order=sort_order.asc,id.asc";
+    const imageCols = ",image_thumb,image_full";
     try {
-        rows = await fetchAll("products_norm?select=id,name,category,team_group,price,old_price,on_offer,size_chart_url,variants(size,color,stock)&order=sort_order.asc,id.asc");
-        OFFERS_SUPPORTED = true;
+        rows = await fetchAll("products_norm?select=id,name,category,team_group,price,old_price,on_offer,size_chart_url" + imageCols + ",variants(size,color,stock)" + order);
+        OFFERS_SUPPORTED = true; IMAGE_COLUMNS_SUPPORTED = true;
     } catch (e) {
-        const message = e instanceof Error ? e.message : String(e);
-        if (!/42703|PGRST204/.test(message) || !/old_price|on_offer/.test(message)) throw e;
-        rows = await fetchAll("products_norm?select=id,name,category,team_group,price,size_chart_url,variants(size,color,stock)&order=sort_order.asc,id.asc");
-        OFFERS_SUPPORTED = false;
+        if (!columnMissing(e, /old_price|on_offer|image_thumb|image_full/)) throw e;
+        try {
+            rows = await fetchAll("products_norm?select=id,name,category,team_group,price,old_price,on_offer,size_chart_url,variants(size,color,stock)" + order);
+            OFFERS_SUPPORTED = true; IMAGE_COLUMNS_SUPPORTED = false;
+        } catch (e2) {
+            if (!columnMissing(e2, /old_price|on_offer/)) throw e2;
+            rows = await fetchAll("products_norm?select=id,name,category,team_group,price,size_chart_url,variants(size,color,stock)" + order);
+            OFFERS_SUPPORTED = false; IMAGE_COLUMNS_SUPPORTED = false;
+        }
     }
     return rows.map(r => ({
         id: r.id,
@@ -339,6 +356,8 @@ async function loadProductsFromDB() {
         onOffer: !!r.on_offer,
         oldPrice: Number(r.old_price) || 0,
         sizeChartUrl: httpsImageUrl(r.size_chart_url),
+        thumbUrl: httpsImageUrl(r.image_thumb || ""),
+        fullUrl: httpsImageUrl(r.image_full || ""),
         variants: (r.variants || []).map(v => ({
             size: v.size, color: v.color, stock: Number(v.stock) || 0
         }))
@@ -398,10 +417,12 @@ function loadProductImage(id) {
     return productImages.get(id);
 }
 
-function CatalogImage({ product, className, placeholder = null, eager = false }) {
+function CatalogImage({ product, className, placeholder = null, eager = false, full = false }) {
     const container = useRef(null);
     const [loaded, setLoaded] = useState(null);
-    const { id, name, image } = product;
+    const { id, name } = product;
+    const stored = full ? (product.fullUrl || product.thumbUrl) : (product.thumbUrl || product.fullUrl);
+    const image = product.image !== undefined ? product.image : (stored || undefined);
     useEffect(() => {
         if (image !== undefined) return;
         let active = true;
@@ -462,8 +483,71 @@ function httpsImageUrl(value) {
     }
 }
 
-async function upsertProductDB(p) {
+// ===== رفع صور المنتجات إلى مخزن Supabase (نسخة أصلية + نسخة صغيرة للبطاقات) =====
+const STORAGE_BUCKET = "products";
+const storagePublicUrl = path => SUPABASE_URL + "/storage/v1/object/public/" + STORAGE_BUCKET + "/" + path;
+async function storageUpload(path, blob) {
+    const res = await fetch(SUPABASE_URL + "/storage/v1/object/" + STORAGE_BUCKET + "/" + path, {
+        method: "POST",
+        headers: {
+            apikey: SUPABASE_KEY,
+            Authorization: "Bearer " + (_session ? _session.access_token : SUPABASE_KEY),
+            "Content-Type": blob.type || "image/webp",
+            "cache-control": "max-age=31536000",
+            "x-upsert": "true"
+        },
+        body: blob
+    });
+    if (!res.ok) throw new Error("Storage " + res.status + " — " + (await res.text().catch(() => "")));
+    return storagePublicUrl(path);
+}
+async function makeThumbBlob(blob, maxSide = 600) {
+    const bitmap = await createImageBitmap(blob);
+    const ratio = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
+    canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close?.();
+    const out = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", 0.82));
+    if (!out) throw new Error("thumb failed");
+    return out.size < blob.size ? out : blob;
+}
+const uploadedImages = new Map(); // dataUrl -> Promise<{ full, thumb }>
+function uploadProductImage(id, dataUrl) {
+    if (!uploadedImages.has(dataUrl)) {
+        const job = (async () => {
+            const blob = await (await fetch(dataUrl)).blob();
+            const ext = /png/.test(blob.type) ? "png" : /jpe?g/.test(blob.type) ? "jpg" : "webp";
+            const stamp = Date.now().toString(36);
+            const safeId = encodeURIComponent(id);
+            const full = await storageUpload(safeId + "/" + stamp + "-full." + ext, blob);
+            const thumb = await storageUpload(safeId + "/" + stamp + "-thumb.webp", await makeThumbBlob(blob));
+            return { full, thumb };
+        })();
+        job.catch(() => uploadedImages.delete(dataUrl));
+        uploadedImages.set(dataUrl, job);
+    }
+    return uploadedImages.get(dataUrl);
+}
+// الأعمدة اللي تنكتب للصورة عند الحفظ. أي صورة جديدة (data:) تنرفع للمخزن؛ لو فشل الرفع تنحفظ مثل قبل.
+async function imageColumnsFor(p) {
     const isBundled = !!p.image && p.image === bundledSources.get(p.id);
+    if (isBundled) return { image_url: null };
+    if (!p.image) return IMAGE_COLUMNS_SUPPORTED ? { image_url: null, image_thumb: null, image_full: null } : { image_url: null };
+    if (/^https?:/i.test(p.image)) return {};
+    if (IMAGE_COLUMNS_SUPPORTED && /^data:image\//.test(p.image)) {
+        try {
+            const { full, thumb } = await uploadProductImage(p.id, p.image);
+            p.fullUrl = full; p.thumbUrl = thumb;
+            return { image_url: null, image_full: full, image_thumb: thumb };
+        } catch (e) { console.warn("image upload failed, keeping inline image", e); }
+    }
+    return { image_url: p.image };
+}
+
+async function upsertProductDB(p) {
+    const imageColumns = await imageColumnsFor(p);
     await sbRequest("products_norm", {
         method: "POST",
         headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
@@ -472,7 +556,7 @@ async function upsertProductDB(p) {
             price: Number(p.price) || 0,
             ...(OFFERS_SUPPORTED ? { on_offer: !!p.onOffer, old_price: p.onOffer ? (Number(p.oldPrice) || null) : null } : {}),
             size_chart_url: p.sizeChartUrl || null,
-            image_url: isBundled ? null : (p.image || null)
+            ...imageColumns
         }])
     });
     await sbRequest("variants?product_id=eq." + encodeURIComponent(p.id), { method: "DELETE" });
@@ -493,7 +577,7 @@ async function updateProductDB(product, previous) {
     for (const field of ["name", "category", "price"]) {
         if (product[field] !== previous[field]) changes[field] = product[field];
     }
-    if (product.image !== previous.image) changes.image_url = product.image ?? "";
+    if (product.image !== previous.image) Object.assign(changes, await imageColumnsFor(product));
     if (product.sizeChartUrl !== previous.sizeChartUrl) changes.size_chart_url = product.sizeChartUrl || null;
     if (OFFERS_SUPPORTED) {
         if (product.onOffer !== previous.onOffer) changes.on_offer = product.onOffer;
@@ -811,7 +895,7 @@ function ProductModal({ product, cart, preferredSize, onClose, onAddToCart }) {
                 React.createElement("button", { onClick: onClose, className: "text-[#A8A29A] hover:text-[#F5F3F0]" },
                     React.createElement(X, { size: 20 }))),
             React.createElement("div", { className: "p-4 space-y-4" },
-                React.createElement(CatalogImage, { key: product.id, product, eager: true, className: "w-full h-[22rem] sm:h-[26rem] object-contain rounded-xl bg-[#332F2B] p-3" }),
+                React.createElement(CatalogImage, { key: product.id, product, eager: true, full: true, className: "w-full h-[22rem] sm:h-[26rem] object-contain rounded-xl bg-[#332F2B] p-3" }),
                 React.createElement("div", { className: "flex items-center justify-between" },
                     React.createElement("span", { className: "text-[#A8A29A] text-sm" }, t(displayCategory(product.category))),
                     product.price > 0
@@ -1549,7 +1633,7 @@ function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts
         if (openingProduct) return;
         setOpeningProduct(true);
         try {
-            const image = product.image === undefined ? await loadProductImage(product.id) : product.image;
+            const image = product.image !== undefined ? product.image : (product.fullUrl || product.thumbUrl || await loadProductImage(product.id));
             setEditing({ ...product, image });
             setShowForm(true);
         } catch (e) {
@@ -1743,6 +1827,53 @@ function OwnerLogin({ checking, onSignedIn, onBack }) {
                     React.createElement("button", { type: "submit", disabled: busy, className: "w-full py-3 rounded-xl bg-[#C9A227] text-[#22201E] font-display font-bold disabled:opacity-60" }, busy ? "..." : "دخول")),
             React.createElement("button", { type: "button", onClick: onBack, className: "mt-5 text-sm text-[#A8A29A]" }, "← رجوع للمتجر")));
 }
+/* ============ تثبيت الموقع كتطبيق على الجوال ============ */
+let deferredInstallPrompt = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredInstallPrompt = e; window.dispatchEvent(new Event("legends-installable")); });
+const isStandaloneApp = () => window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const INSTALL_HIDE_KEY = "legends-install-hidden";
+function InstallAppButton() {
+    const { t } = React.useContext(StoreLanguage);
+    const [canPrompt, setCanPrompt] = useState(!!deferredInstallPrompt);
+    const [showHelp, setShowHelp] = useState(false);
+    const [hidden, setHidden] = useState(() => { try { return Number(localStorage.getItem(INSTALL_HIDE_KEY) || 0) > Date.now(); } catch { return false; } });
+    const [installed, setInstalled] = useState(isStandaloneApp());
+    useEffect(() => {
+        const onReady = () => setCanPrompt(true);
+        const onInstalled = () => { setInstalled(true); deferredInstallPrompt = null; };
+        window.addEventListener("legends-installable", onReady);
+        window.addEventListener("appinstalled", onInstalled);
+        return () => { window.removeEventListener("legends-installable", onReady); window.removeEventListener("appinstalled", onInstalled); };
+    }, []);
+    const ios = isIOS();
+    if (installed || hidden || !(canPrompt || ios)) return null;
+    const hide = () => { try { localStorage.setItem(INSTALL_HIDE_KEY, String(Date.now() + 7 * 864e5)); } catch {} setHidden(true); };
+    const install = async () => {
+        if (deferredInstallPrompt) {
+            deferredInstallPrompt.prompt();
+            const choice = await deferredInstallPrompt.userChoice.catch(() => null);
+            deferredInstallPrompt = null; setCanPrompt(false);
+            if (choice?.outcome === "accepted") setInstalled(true);
+        } else setShowHelp(true);
+    };
+    return React.createElement(React.Fragment, null,
+        React.createElement("div", { className: "fixed bottom-4 left-4 z-40 flex items-center rounded-full bg-[#2A2724] ring-1 ring-[#5A544C] shadow-lg font-body" },
+            React.createElement("button", { type: "button", onClick: install, className: "min-h-11 ps-4 pe-2 text-sm font-bold text-[#F5F3F0] flex items-center gap-2" },
+                React.createElement("span", { "aria-hidden": true }, "📲"), t("ثبّت التطبيق")),
+            React.createElement("button", { type: "button", onClick: hide, "aria-label": t("إغلاق"), className: "min-h-11 px-3 text-[#8A847B] hover:text-[#F5F3F0]" }, "×")),
+        showHelp && React.createElement("div", { className: "fixed inset-0 bg-black/70 z-50 flex items-end sm:items-center justify-center p-4", onClick: () => setShowHelp(false) },
+            React.createElement("div", { className: "bg-[#2A2724] rounded-2xl max-w-sm w-full p-5 ring-1 ring-[#3A3632] font-body text-[#F5F3F0]", onClick: e => e.stopPropagation() },
+                React.createElement("h2", { className: "font-display font-bold text-lg mb-3" }, t("ثبّت ليجندز ستايل على جوالك")),
+                React.createElement("ol", { className: "space-y-2 text-sm text-[#C4BDB4] list-decimal ps-5" },
+                    React.createElement("li", null, t("اضغط زر المشاركة ⬆️ تحت في Safari")),
+                    React.createElement("li", null, t("اختار «إضافة إلى الشاشة الرئيسية»")),
+                    React.createElement("li", null, t("اضغط «إضافة» — وبيطلع لك التطبيق مع باقي التطبيقات"))),
+                React.createElement("button", { type: "button", onClick: () => setShowHelp(false), className: "mt-4 w-full py-3 rounded-xl bg-[#F5F3F0] text-[#22201E] font-display font-bold" }, t("تمام")))));
+}
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
 /* ============ التطبيق الرئيسي ============ */
 const ENGLISH_LABELS = {
     "حدد فريقك": "Choose your team",
@@ -1886,7 +2017,13 @@ const ENGLISH_LABELS = {
     "جاري التحميل…": "Loading…",
     "ما عندك طلبات للحين.": "No orders yet.",
     "تسجيل خروج": "Sign out",
-    "احفظ بياناتي على هذا الجهاز للطلبات الجاية": "Save my details on this device for next time"
+    "احفظ بياناتي على هذا الجهاز للطلبات الجاية": "Save my details on this device for next time",
+    "ثبّت التطبيق": "Install app",
+    "ثبّت ليجندز ستايل على جوالك": "Install Legends Style on your phone",
+    "اضغط زر المشاركة ⬆️ تحت في Safari": "Tap the Share button ⬆️ in Safari",
+    "اختار «إضافة إلى الشاشة الرئيسية»": "Choose “Add to Home Screen”",
+    "اضغط «إضافة» — وبيطلع لك التطبيق مع باقي التطبيقات": "Tap “Add” — the app appears with your other apps",
+    "تمام": "OK"
 };
 const StoreLanguage = React.createContext(null);
 
@@ -1983,6 +2120,7 @@ function App() {
     return React.createElement(StoreLanguage.Provider, { value: { t, isEnglish, formatPrice } },
       React.createElement("div", { dir: isEnglish ? "ltr" : "rtl" },
         React.createElement(GlobalStyle, null),
+        view === "store" && !adminRoute && React.createElement(InstallAppButton, null),
         view === "store" && !adminRoute && React.createElement("button", {
             type: "button",
             onClick: toggleLanguage,
