@@ -1,0 +1,33 @@
+{
+  "name": "LEGENDS_STYLE — متجر الأساطير",
+  "short_name": "LEGENDS",
+  "description": "قمصان الأندية والمنتخبات والملابس الرياضية — توصيل داخل السلطنة",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./?source=app",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#22201E",
+  "theme_color": "#22201E",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
