@@ -12,14 +12,6 @@
 <meta property="og:description" content="قمصان الأندية والمنتخبات العالمية وملابس رياضية أصلية، بمقاسات وألوان متعددة، توصيل داخل عُمان." />
 <meta property="og:type" content="website" />
 <meta property="og:locale" content="ar_OM" />
-<link rel="manifest" href="manifest.webmanifest" />
-<meta name="theme-color" content="#22201E" />
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
-<link rel="apple-touch-icon" href="apple-touch-icon.png" />
-<meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<meta name="apple-mobile-web-app-title" content="LEGENDS" />
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
@@ -302,7 +294,6 @@ async function bundledImage(id) {
 
 // ===== قراءة المنتجات والصور من Supabase على دفعات =====
 let OFFERS_SUPPORTED = false;
-let IMAGE_COLUMNS_SUPPORTED = false;
 async function loadProductsFromDB() {
     const fetchAll = async (query) => {
         const out = [];
@@ -330,33 +321,24 @@ async function loadProductsFromDB() {
         .then(rows => { if (generation === fallbackGeneration) currentFallbackIds = new Set(rows.map(row => row.id)); })
         .catch(() => {});
     let rows;
-    const columnMissing = (e, names) => { const m = e instanceof Error ? e.message : String(e); return /42703|PGRST204/.test(m) && names.test(m); };
-    const order = "&order=sort_order.asc,id.asc";
-    const imageCols = ",image_thumb,image_full";
     try {
-        rows = await fetchAll("products_norm?select=id,name,category,price,old_price,on_offer,size_chart_url" + imageCols + ",variants(size,color,stock)" + order);
-        OFFERS_SUPPORTED = true; IMAGE_COLUMNS_SUPPORTED = true;
+        rows = await fetchAll("products_norm?select=id,name,category,team_group,price,old_price,on_offer,size_chart_url,variants(size,color,stock)&order=sort_order.asc,id.asc");
+        OFFERS_SUPPORTED = true;
     } catch (e) {
-        if (!columnMissing(e, /old_price|on_offer|image_thumb|image_full/)) throw e;
-        try {
-            rows = await fetchAll("products_norm?select=id,name,category,price,old_price,on_offer,size_chart_url,variants(size,color,stock)" + order);
-            OFFERS_SUPPORTED = true; IMAGE_COLUMNS_SUPPORTED = false;
-        } catch (e2) {
-            if (!columnMissing(e2, /old_price|on_offer/)) throw e2;
-            rows = await fetchAll("products_norm?select=id,name,category,price,size_chart_url,variants(size,color,stock)" + order);
-            OFFERS_SUPPORTED = false; IMAGE_COLUMNS_SUPPORTED = false;
-        }
+        const message = e instanceof Error ? e.message : String(e);
+        if (!/42703|PGRST204/.test(message) || !/old_price|on_offer/.test(message)) throw e;
+        rows = await fetchAll("products_norm?select=id,name,category,team_group,price,size_chart_url,variants(size,color,stock)&order=sort_order.asc,id.asc");
+        OFFERS_SUPPORTED = false;
     }
     return rows.map(r => ({
         id: r.id,
         name: r.name,
         category: r.category,
+        teamGroup: r.team_group || "",
         price: Number(r.price) || 0,
         onOffer: !!r.on_offer,
         oldPrice: Number(r.old_price) || 0,
         sizeChartUrl: httpsImageUrl(r.size_chart_url),
-        thumbUrl: httpsImageUrl(r.image_thumb || ""),
-        fullUrl: httpsImageUrl(r.image_full || ""),
         variants: (r.variants || []).map(v => ({
             size: v.size, color: v.color, stock: Number(v.stock) || 0
         }))
@@ -416,12 +398,10 @@ function loadProductImage(id) {
     return productImages.get(id);
 }
 
-function CatalogImage({ product, className, placeholder = null, eager = false, full = false }) {
+function CatalogImage({ product, className, placeholder = null, eager = false }) {
     const container = useRef(null);
     const [loaded, setLoaded] = useState(null);
-    const { id, name } = product;
-    const stored = full ? (product.fullUrl || product.thumbUrl) : (product.thumbUrl || product.fullUrl);
-    const image = product.image !== undefined ? product.image : (stored || undefined);
+    const { id, name, image } = product;
     useEffect(() => {
         if (image !== undefined) return;
         let active = true;
@@ -482,80 +462,17 @@ function httpsImageUrl(value) {
     }
 }
 
-// ===== رفع صور المنتجات إلى مخزن Supabase (نسخة أصلية + نسخة صغيرة للبطاقات) =====
-const STORAGE_BUCKET = "products";
-const storagePublicUrl = path => SUPABASE_URL + "/storage/v1/object/public/" + STORAGE_BUCKET + "/" + path;
-async function storageUpload(path, blob) {
-    const res = await fetch(SUPABASE_URL + "/storage/v1/object/" + STORAGE_BUCKET + "/" + path, {
-        method: "POST",
-        headers: {
-            apikey: SUPABASE_KEY,
-            Authorization: "Bearer " + (_session ? _session.access_token : SUPABASE_KEY),
-            "Content-Type": blob.type || "image/webp",
-            "cache-control": "max-age=31536000",
-            "x-upsert": "true"
-        },
-        body: blob
-    });
-    if (!res.ok) throw new Error("Storage " + res.status + " — " + (await res.text().catch(() => "")));
-    return storagePublicUrl(path);
-}
-async function makeThumbBlob(blob, maxSide = 600) {
-    const bitmap = await createImageBitmap(blob);
-    const ratio = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
-    canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
-    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close?.();
-    const out = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", 0.82));
-    if (!out) throw new Error("thumb failed");
-    return out.size < blob.size ? out : blob;
-}
-const uploadedImages = new Map(); // dataUrl -> Promise<{ full, thumb }>
-function uploadProductImage(id, dataUrl) {
-    if (!uploadedImages.has(dataUrl)) {
-        const job = (async () => {
-            const blob = await (await fetch(dataUrl)).blob();
-            const ext = /png/.test(blob.type) ? "png" : /jpe?g/.test(blob.type) ? "jpg" : "webp";
-            const stamp = Date.now().toString(36);
-            const safeId = encodeURIComponent(id);
-            const full = await storageUpload(safeId + "/" + stamp + "-full." + ext, blob);
-            const thumb = await storageUpload(safeId + "/" + stamp + "-thumb.webp", await makeThumbBlob(blob));
-            return { full, thumb };
-        })();
-        job.catch(() => uploadedImages.delete(dataUrl));
-        uploadedImages.set(dataUrl, job);
-    }
-    return uploadedImages.get(dataUrl);
-}
-// الأعمدة اللي تنكتب للصورة عند الحفظ. أي صورة جديدة (data:) تنرفع للمخزن؛ لو فشل الرفع تنحفظ مثل قبل.
-async function imageColumnsFor(p) {
-    const isBundled = !!p.image && p.image === bundledSources.get(p.id);
-    if (isBundled) return { image_url: null };
-    if (!p.image) return IMAGE_COLUMNS_SUPPORTED ? { image_url: null, image_thumb: null, image_full: null } : { image_url: null };
-    if (/^https?:/i.test(p.image)) return {};
-    if (IMAGE_COLUMNS_SUPPORTED && /^data:image\//.test(p.image)) {
-        try {
-            const { full, thumb } = await uploadProductImage(p.id, p.image);
-            p.fullUrl = full; p.thumbUrl = thumb;
-            return { image_url: null, image_full: full, image_thumb: thumb };
-        } catch (e) { console.warn("image upload failed, keeping inline image", e); }
-    }
-    return { image_url: p.image };
-}
-
 async function upsertProductDB(p) {
-    const imageColumns = await imageColumnsFor(p);
+    const isBundled = !!p.image && p.image === bundledSources.get(p.id);
     await sbRequest("products_norm", {
         method: "POST",
         headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
         body: JSON.stringify([{
-            id: p.id, name: p.name, category: p.category,
+            id: p.id, name: p.name, category: p.category, team_group: p.teamGroup || null,
             price: Number(p.price) || 0,
             ...(OFFERS_SUPPORTED ? { on_offer: !!p.onOffer, old_price: p.onOffer ? (Number(p.oldPrice) || null) : null } : {}),
             size_chart_url: p.sizeChartUrl || null,
-            ...imageColumns
+            image_url: isBundled ? null : (p.image || null)
         }])
     });
     await sbRequest("variants?product_id=eq." + encodeURIComponent(p.id), { method: "DELETE" });
@@ -576,7 +493,7 @@ async function updateProductDB(product, previous) {
     for (const field of ["name", "category", "price"]) {
         if (product[field] !== previous[field]) changes[field] = product[field];
     }
-    if (product.image !== previous.image) Object.assign(changes, await imageColumnsFor(product));
+    if (product.image !== previous.image) changes.image_url = product.image ?? "";
     if (product.sizeChartUrl !== previous.sizeChartUrl) changes.size_chart_url = product.sizeChartUrl || null;
     if (OFFERS_SUPPORTED) {
         if (product.onOffer !== previous.onOffer) changes.on_offer = product.onOffer;
@@ -584,6 +501,7 @@ async function updateProductDB(product, previous) {
         const previousPrice = previous.onOffer ? previous.oldPrice || null : null;
         if (oldPrice !== previousPrice) changes.old_price = oldPrice;
     }
+    if (product.teamGroup !== previous.teamGroup) changes.team_group = product.teamGroup || null;
     const productFilter = "id=eq." + encodeURIComponent(product.id);
     if (Object.keys(changes).length) {
         const response = await sbRequest("products_norm?" + productFilter + "&select=id", {
@@ -683,7 +601,44 @@ function genderOf(category) {
     return GENDER_MAP[category] || "رجال";
 }
 // ===== صفحات الصفحة الرئيسية (الأقسام الرئيسية) =====
-const LANDING_PAGES = ["رجال", "نساء", "أطفال", "عروض"];
+const TEAM_SHOP = "حدد فريقك";
+const TEAM_PREFIX = "team:";
+const TEAM_RULES = [["مانشستر يونايتد", "Manchester United", "مانشستر يونايتد|مان يونايتد|مانشستر يونايتد|manchester united|man united|man utd"], ["مانشستر سيتي", "Manchester City", "مانشستر سيتي|مان سيتي|manchester city|man city"], ["ريال مدريد", "Real Madrid", "ريال مدريد|ريال المدريد|real madrid"], ["أتلتيكو مدريد", "Atlético Madrid", "اتلتيكو|اتليتكو|اتلتيك مدريد|atletico|atlético"], ["أستون فيلا", "Aston Villa", "استون فيلا|aston villa"], ["إنتر ميلان", "Inter Milan", "انتر|الانتر|inter milan|inter"], ["إنتر ميامي", "Inter Miami", "انتر ميامي|inter miami"], ["ريفر بليت", "River Plate", "ريفر بليت|river plate"], ["غلطة سراي", "Galatasaray", "غلطة سراي|غلطة|galatasaray"], ["هولندا", "Netherlands", "هولندا|netherlands|holland"], ["سويسرا", "Switzerland", "سويسرا|switzerland"], ["باريس سان جيرمان", "PSG", "باريس|سان جيرمان|psg|paris"], ["الاتحاد", "Al Ittihad", "الاتحاد|al ittihad|alittihad"], ["فنربخشة", "Fenerbahçe", "فنربخشة|fenerbahce"], ["باير ليفركوزن", "Leverkusen", "ليفركوزن|leverkusen"], ["فيورنتينا", "Fiorentina", "فيورنتينا|fiorentina"], ["برشلونة", "Barcelona", "برشلون|برشلونة|برشلونه|barcelona|barca|barça"], ["ليفربول", "Liverpool", "ليفربول|liverpool"], ["توتنهام", "Tottenham", "توتنهام|tottenham|spurs"], ["نيوكاسل", "Newcastle", "نيوكاسل|newcastle"], ["مارسيليا", "Marseille", "مارسيليا|مرسيليا|marseille|marcelia"], ["الأرجنتين", "Argentina", "الارجنتين|ارجنتين|argentina"], ["أستراليا", "Australia", "استراليا|australia"], ["ميلان", "AC Milan", "ميلان|ac milan"], ["يوفنتوس", "Juventus", "يوفنتوس|juventus|juve"], ["بوروسيا دورتموند", "Dortmund", "دورتموند|dortmund|bvb"], ["سبورتينغ", "Sporting", "سبورتينغ|سبورتنج|sporting"], ["الهلال", "Al Hilal", "الهلال|al hilal|alhilal"], ["النصر", "Al Nassr", "النصر|al nassr|alnassr"], ["فالنسيا", "Valencia", "فالنسيا|valencia"], ["السعودية", "Saudi Arabia", "السعودية|السعوديه|saudi"], ["البرازيل", "Brazil", "البرازيل|برازيل|brazil"], ["البرتغال", "Portugal", "البرتغال|برتغال|portugal"], ["أوروغواي", "Uruguay", "اوروغواي|اوروجواي|uruguay"], ["كولومبيا", "Colombia", "كولومبيا|colombia"], ["الدنمارك", "Denmark", "الدنمارك|denmark"], ["أرسنال", "Arsenal", "ارسنال|ارسلان|arsenal"], ["تشيلسي", "Chelsea", "تشيلسي|شيلسي|chelsea"], ["بنفيكا", "Benfica", "بنفيكا|benfica"], ["الأهلي", "Al Ahli", "الاهلي|al ahli|alahli"], ["إشبيلية", "Sevilla", "اشبيلية|sevilla"], ["المغرب", "Morocco", "المغرب|مغربي|morocco"], ["إسبانيا", "Spain", "اسبانيا|اسباني|spain"], ["ألمانيا", "Germany", "المانيا|المانيه|germany"], ["إنجلترا", "England", "انجلترا|انكلترا|انجلاند|england"], ["إيطاليا", "Italy", "ايطاليا|italy"], ["بلجيكا", "Belgium", "بلجيكا|belgium"], ["اليابان", "Japan", "اليابان|يابان|japan"], ["أمريكا", "USA", "امريكا|امريكي|usa|america"], ["المكسيك", "Mexico", "المكسيك|مكسيك|mexico"], ["كرواتيا", "Croatia", "كرواتيا|croatia"], ["الجزائر", "Algeria", "الجزائر|algeria"], ["تونس", "Tunisia", "تونس|tunisia"], ["تركيا", "Türkiye", "تركيا|turkey|turkiye"], ["النرويج", "Norway", "النرويج|norway"], ["السنغال", "Senegal", "السنغال|senegal"], ["نيجيريا", "Nigeria", "نيجيريا|nigeria"], ["نابولي", "Napoli", "نابولي|napoli"], ["بايرن ميونخ", "Bayern Munich", "بايرن|bayern"], ["سيلتك", "Celtic", "سيلتك|celtic"], ["لاتسيو", "Lazio", "لاتسيو|lazio"], ["فرنسا", "France", "فرنسا|france"], ["العراق", "Iraq", "العراق|iraq"], ["السويد", "Sweden", "السويد|sweden"], ["كندا", "Canada", "كندا|canada"], ["بورتو", "Porto", "بورتو|porto"], ["أياكس", "Ajax", "اياكس|ajax"], ["كوريا الجنوبية", "South Korea", "كوريا|korea"], ["مصر", "Egypt", "مصر|egypt"], ["قطر", "Qatar", "قطر|qatar"], ["روما", "Roma", "روما|roma"], ["بوكا جونيورز", "Boca Juniors", "بوكا|boca"], ["عمان", "Oman", "عمان|oman"]];
+const NATIONAL_TEAMS = new Set(["هولندا", "سويسرا", "الأرجنتين", "أستراليا", "السعودية", "البرازيل", "البرتغال", "أوروغواي", "كولومبيا", "الدنمارك", "المغرب", "إسبانيا", "ألمانيا", "إنجلترا", "إيطاليا", "بلجيكا", "اليابان", "أمريكا", "المكسيك", "كرواتيا", "الجزائر", "تونس", "تركيا", "النرويج", "السنغال", "نيجيريا", "فرنسا", "العراق", "السويد", "كندا", "كوريا الجنوبية", "مصر", "قطر", "عمان"]);
+const normalizeTeam = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f\u064b-\u065f\u0640]/g, "").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+const TEAM_ALIASES = TEAM_RULES.flatMap(([ar,en,aliases]) => aliases.split("|").map(a => [normalizeTeam(a), ar])).sort((a,b) => b[0].length-a[0].length);
+function productTeam(p) {
+    const name = " " + normalizeTeam(p.name) + " ";
+    const detected = TEAM_ALIASES.find(([a]) => name.includes(" " + a + " "))?.[1];
+    const explicit = String(p.teamGroup || "").trim();
+    if (explicit === "__none__") return "";
+    if (explicit && explicit !== "Nike" && explicit !== "Adidas") return explicit;
+    if (detected) return detected;
+    if (/طقم\s+(?:فني|فنيه|فنية)|اطقم\s+فني|جهاز فني/.test(name)) return "Adidas";
+    if (explicit) return explicit;
+    if (/ (?:adidas|اديداس|اديدز) /.test(name)) return "Adidas";
+    if (/ (?:nike|نايك|نيك) /.test(name)) return "Nike";
+    return "";
+}
+function teamLabel(team, english) { return english ? (TEAM_RULES.find(r => r[0] === team)?.[1] || team) : team; }
+function TeamPicker({products, onPick, stockReady}) {
+    const {isEnglish} = React.useContext(StoreLanguage);
+    const [query,setQuery] = useState("");
+    const groups = useMemo(() => { const m = new Map(); for(const p of products) { const team = productTeam(p); if(team) { if(!m.has(team)) m.set(team,[]); m.get(team).push(p); } } return m; },[products]);
+    const sections = [["الأندية","Clubs", [...groups.keys()].filter(x=>!NATIONAL_TEAMS.has(x)&&!['Nike','Adidas'].includes(x))], ["المنتخبات","National teams", [...groups.keys()].filter(x=>NATIONAL_TEAMS.has(x))], ["الماركات الرياضية","Sportswear brands", ["Nike","Adidas"]]];
+    return React.createElement("main",{className:"min-h-screen bg-[#f7f5f0] text-[#27231e] px-4 py-8"},
+      React.createElement("div",{className:"max-w-5xl mx-auto space-y-6"},
+        React.createElement("button",{onClick:()=>onPick(null),className:"rounded-xl bg-white px-4 py-2 ring-1 ring-[#ddd5c8]"},isEnglish?"← Home":"→ الرئيسية"),
+        React.createElement("h1",{className:"text-4xl font-black text-center"},isEnglish?"Choose your team":TEAM_SHOP),
+        React.createElement("p",{className:"text-center text-[#746a59]"},isEnglish?"All your team's products in one place":"كل ما يخص فريقك في مكان واحد"),
+        React.createElement("input",{value:query,onChange:e=>setQuery(e.target.value),placeholder:isEnglish?"Search teams…":"ابحث عن فريقك…",className:"w-full rounded-xl bg-white ring-1 ring-[#ddd5c8] px-4 py-3"}),
+        !stockReady && React.createElement("p",null,isEnglish?"Waiting for product data…":"بانتظار بيانات المنتجات…"),
+        sections.map(([ar,en,teams])=>{const visible=teams.filter(x=>normalizeTeam(x+" "+teamLabel(x,true)).includes(normalizeTeam(query))).sort((a,b)=>teamLabel(a,isEnglish).localeCompare(teamLabel(b,isEnglish))); return visible.length ? React.createElement("section",{key:ar},React.createElement("h2",{className:"text-xl font-bold mb-3"},isEnglish?en:ar),React.createElement("div",{className:"grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"},visible.map(team=>React.createElement("button",{key:team,onClick:()=>onPick(TEAM_PREFIX+team),className:"bg-white rounded-2xl overflow-hidden ring-1 ring-[#ddd5c8] hover:ring-[#C9A227] text-center p-3"},
+          groups.get(team)?.[0] ? React.createElement(CatalogImage,{product:groups.get(team)[0],className:"aspect-square w-full rounded-xl overflow-hidden object-contain"}) : React.createElement("div",{className:"aspect-square flex items-center justify-center text-2xl font-black"},team),React.createElement("div",{className:"font-bold mt-2"},teamLabel(team,isEnglish)),React.createElement("small",{className:"text-[#746a59]"},(groups.get(team)?.length||0)+(isEnglish?" items":" منتج")))))):null;})
+      ));
+}
+
+const LANDING_PAGES = ["رجال", "نساء", "أطفال", "عروض", TEAM_SHOP];
 // ===== أقسام داخل كل صفحة: عدّلها متى ما تبي (اسم القسم + الأقسام اللي يجمعها) =====
 const SECTIONS = {
     "رجال": [
@@ -856,7 +811,7 @@ function ProductModal({ product, cart, preferredSize, onClose, onAddToCart }) {
                 React.createElement("button", { onClick: onClose, className: "text-[#A8A29A] hover:text-[#F5F3F0]" },
                     React.createElement(X, { size: 20 }))),
             React.createElement("div", { className: "p-4 space-y-4" },
-                React.createElement(CatalogImage, { key: product.id, product, eager: true, full: true, className: "w-full h-[22rem] sm:h-[26rem] object-contain rounded-xl bg-[#332F2B] p-3" }),
+                React.createElement(CatalogImage, { key: product.id, product, eager: true, className: "w-full h-[22rem] sm:h-[26rem] object-contain rounded-xl bg-[#332F2B] p-3" }),
                 React.createElement("div", { className: "flex items-center justify-between" },
                     React.createElement("span", { className: "text-[#A8A29A] text-sm" }, t(displayCategory(product.category))),
                     product.price > 0
@@ -1058,18 +1013,20 @@ function GenderCards({ products, onPick }) {
             const g = genderOf(p.category);
             if (m[g] !== undefined) m[g] += 1;
             if (p.onOffer) m["عروض"] += 1;
+            if (productTeam(p)) m[TEAM_SHOP] += 1;
         }
         return m;
     }, [products]);
 
     const CARD = {
+        [TEAM_SHOP]: { grad: "from-[#EBD79A] to-transparent", ring: "hover:ring-[#C9A227]", accent: "text-[#9A7B12]" },
         "رجال": { grad: "from-[#DCE6D8] to-transparent", ring: "hover:ring-[#C9A227]", accent: "text-[#9A7B12]" },
         "نساء": { grad: "from-[#EBDCE5] to-transparent", ring: "hover:ring-[#C9A227]", accent: "text-[#9A7B12]" },
         "أطفال": { grad: "from-[#EEE2CC] to-transparent", ring: "hover:ring-[#C9A227]", accent: "text-[#9A7B12]" },
         "عروض": { grad: "from-[#EBD79A] to-transparent", ring: "ring-[#C9A227]/60 hover:ring-[#C9A227]", accent: "text-[#9A7B12]" },
     };
 
-    return React.createElement("div", { className: "grid grid-cols-2 sm:grid-cols-4 gap-4 w-full max-w-4xl mx-auto" },
+    return React.createElement("div", { className: "grid grid-cols-2 sm:grid-cols-5 gap-4 w-full max-w-4xl mx-auto" },
         LANDING_PAGES.map((g, i) => {
             const st = CARD[g];
             return React.createElement("button", {
@@ -1229,10 +1186,12 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
     const [openSizeFilter, setOpenSizeFilter] = useState(false);
     const showSizeShortcut = GENDERS.includes(gender) && category !== "أحذية وإكسسوارات";
     const shopBySize = gender === SIZE_SHOP;
+    const team = gender.startsWith(TEAM_PREFIX) ? gender.slice(TEAM_PREFIX.length) : null;
     const genderProducts = useMemo(() => {
+        if (team) return products.filter(p => productTeam(p) === team);
         if (shopBySize) return products;
         return gender === "عروض" ? products.filter(p => p.onOffer) : products.filter(p => genderOf(p.category) === gender);
-    }, [products, gender, shopBySize]);
+    }, [products, gender, shopBySize, team]);
     const filters = useMemo(() => {
         const secs = SECTIONS[gender] || [];
         const covered = new Set(secs.flatMap(sc => sc.cats));
@@ -1345,7 +1304,7 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
             React.createElement("div", { className: "max-w-5xl mx-auto px-4 py-3 flex items-center justify-between" },
                 React.createElement("div", { className: "flex items-center gap-3" },
                     React.createElement("button", { onClick: gender === "رجال" && !showMenSections ? () => chooseMenSection(null) : onBack, className: "flex items-center gap-1 text-xs font-body text-[#A8A29A] hover:text-[#F5F3F0] bg-[#2A2724] ring-1 ring-[#3A3632] rounded-lg px-2.5 py-1.5" },
-                        React.createElement(ChevronLeft, { size: 14, className: isEnglish ? undefined : "rotate-180" }), showMenSections || shopBySize ? t("الرئيسية") : t(gender)),
+                        React.createElement(ChevronLeft, { size: 14, className: isEnglish ? undefined : "rotate-180" }), team ? t(TEAM_SHOP) : showMenSections || shopBySize ? t("الرئيسية") : t(gender)),
                     React.createElement("span", { className: "font-display font-black text-[#F5F3F0] text-xl tracking-tight" },
                         "LEGENDS",
                         React.createElement("span", { className: "text-[#C9A227]" }, "_"),
@@ -1361,7 +1320,7 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
             }),
             React.createElement("div", { className: "relative max-w-5xl mx-auto px-4 py-14 text-center" },
                 React.createElement("p", { className: "font-body text-[#C9A227] text-sm tracking-widest mb-2" }, t(GENDER_TAGLINE[gender] || "")),
-                React.createElement("h1", { className: "font-display font-black text-4xl md:text-6xl text-[#F5F3F0] leading-tight" }, t(shopBySize ? SIZE_SHOP : gender === "رجال" ? (category || gender) : STORE_TAGLINE)),
+                React.createElement("h1", { className: "font-display font-black text-4xl md:text-6xl text-[#F5F3F0] leading-tight" }, team ? teamLabel(team,isEnglish) : t(shopBySize ? SIZE_SHOP : gender === "رجال" ? (category || gender) : STORE_TAGLINE)),
                 React.createElement("div", { className: "font-body text-sm text-[#A8A29A] mt-4 flex flex-wrap gap-x-5 gap-y-1 justify-center" },
                     React.createElement("a", { href: "https://wa.me/" + STORE_WHATSAPP, target: "_blank", rel: "noreferrer", className: "hover:text-[#F5F3F0]" }, t("\u0648\u0627\u062A\u0633\u0627\u0628: "), React.createElement("span", { dir: "ltr", style: { unicodeBidi: "isolate" } }, "+968 7711 6435")),
                     React.createElement("a", { href: "mailto:" + STORE_EMAIL, className: "hover:text-[#F5F3F0]" }, STORE_EMAIL)
@@ -1403,13 +1362,14 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
             React.createElement("div", { className: "grid grid-cols-2 md:grid-cols-3 gap-4 pt-2" },
                 filtered.map(p => React.createElement(ProductCard, { key: p.id, product: p, onOpen: setOpenProduct })),
                 stockReady && filtered.length === 0 && React.createElement("p", { className: "col-span-full text-center text-[#8A847B] py-12" }, selectedSize ? (isEnglish ? `No products in stock in size ${selectedSize}` : `ما فيه منتجات متوفرة بمقاس ${selectedSize} ضمن النتائج`) : shopBySize ? t("اختر مقاسك عشان تشوف المتوفر") : (category !== "الكل" && !search.trim() && (SECTIONS[gender] || []).some(sc => sc.name === category)) ? t("قريبًا — نجهّز منتجات هذا القسم") : t("\u0645\u0627 \u0641\u064A\u0647 \u0645\u0646\u062A\u062C\u0627\u062A \u0645\u0637\u0627\u0628\u0642\u0629")))),
-        openProduct && React.createElement(ProductModal, { product: openProduct, cart: cart, preferredSize: selectedSize, onClose: () => setOpenProduct(null), onAddToCart: addToCart }),
+        openProduct && React.createElement(ProductModal, { product: products.find(p=>p.id===openProduct.id) || openProduct, cart: cart, preferredSize: selectedSize, onClose: () => setOpenProduct(null), onAddToCart: addToCart }),
         showCart && React.createElement(CartModal, { cart: cart, products: products, onClose: () => setShowCart(false), onUpdateQty: updateQty, onRemove: removeItem, onCheckout: () => { setShowCart(false); setShowCheckout(true); } }),
         showCheckout && React.createElement(CheckoutModal, { cart: cart, onClose: () => setShowCheckout(false), onSubmit: submitOrder }),
         successOrder && React.createElement(OrderSuccessModal, { order: successOrder, onClose: () => setSuccessOrder(null) })));
 }
 /* ============ نموذج إضافة/تعديل منتج (أدمن) ============ */
 function ProductForm({ initial, onSave, onAutoSave, onCancel }) {
+    const [teamGroup, setTeamGroup] = useState(initial?.teamGroup || "");
     const [name, setName] = useState((initial === null || initial === void 0 ? void 0 : initial.name) || "");
     const [category, setCategory] = useState((initial === null || initial === void 0 ? void 0 : initial.category) || CATEGORIES[0]);
     const [price, setPrice] = useState((initial === null || initial === void 0 ? void 0 : initial.price) || "");
@@ -1470,12 +1430,12 @@ function ProductForm({ initial, onSave, onAutoSave, onCancel }) {
         reader.readAsDataURL(file);
     };
     const draft = useMemo(() => ({
-        id: draftId, name: name.trim(), category, price: Number(price) || 0,
+        id: draftId, name: name.trim(), category, teamGroup, price: Number(price) || 0,
         onOffer, oldPrice: Number(oldPrice) || 0, image, sizeChartUrl, variants
-    }), [draftId, name, category, price, onOffer, oldPrice, image, sizeChartUrl, variants]);
+    }), [draftId, name, category, teamGroup, price, onOffer, oldPrice, image, sizeChartUrl, variants]);
     const keys = variants.map(v => JSON.stringify([v.size, v.color]));
     const canSave = draft.name && !sizeChartInvalid && variants.every(v => v.color.trim()) && new Set(keys).size === keys.length;
-    const dirty = !!initial && (sizeChartInvalid || ["name", "category", "price", "onOffer", "oldPrice", "image", "sizeChartUrl"]
+    const dirty = !!initial && (sizeChartInvalid || ["name", "category", "teamGroup", "price", "onOffer", "oldPrice", "image", "sizeChartUrl"]
         .some(field => draft[field] !== saved[field]) || JSON.stringify(variants) !== JSON.stringify(saved.variants));
     const pending = dirty || saving || imagePending;
     useEffect(() => {
@@ -1508,6 +1468,7 @@ function ProductForm({ initial, onSave, onAutoSave, onCancel }) {
                     React.createElement(X, { size: 20 }))),
             React.createElement("div", { className: "p-4 space-y-3 overflow-y-auto flex-1" },
                 React.createElement("input", { placeholder: "\u0627\u0633\u0645 \u0627\u0644\u0645\u0646\u062A\u062C", value: name, onChange: e => setName(e.target.value), className: "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0] placeholder-[#7A746C] outline-none" }),
+                React.createElement("label", {className:"block text-sm text-[#F5F3F0]"}, "حدد فريقك (تصنيف إضافي فقط)", React.createElement("input",{list:"team-options",value:teamGroup,onChange:e=>setTeamGroup(e.target.value),placeholder:"تلقائي من اسم المنتج — أو اكتب الفريق",className:"w-full bg-[#332F2B] rounded-lg px-3 py-2.5"}), React.createElement("datalist",{id:"team-options"}, [...TEAM_RULES.map(r=>r[0]),"Nike","Adidas","__none__"].map(x=>React.createElement("option",{key:x,value:x}))), React.createElement("small",null,"التصنيف الحالي: "+(productTeam({name,teamGroup})||"غير مصنف")+" — __none__ للإخفاء من القسم الجديد")),
                 React.createElement("div", { className: "flex items-center gap-3" },
                     image
                         ? React.createElement("img", { src: image, alt: "preview", className: "w-16 h-16 rounded-lg object-cover ring-1 ring-[#46413B]" })
@@ -1588,7 +1549,7 @@ function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts
         if (openingProduct) return;
         setOpeningProduct(true);
         try {
-            const image = product.image !== undefined ? product.image : (product.fullUrl || product.thumbUrl || await loadProductImage(product.id));
+            const image = product.image === undefined ? await loadProductImage(product.id) : product.image;
             setEditing({ ...product, image });
             setShowForm(true);
         } catch (e) {
@@ -1782,55 +1743,9 @@ function OwnerLogin({ checking, onSignedIn, onBack }) {
                     React.createElement("button", { type: "submit", disabled: busy, className: "w-full py-3 rounded-xl bg-[#C9A227] text-[#22201E] font-display font-bold disabled:opacity-60" }, busy ? "..." : "دخول")),
             React.createElement("button", { type: "button", onClick: onBack, className: "mt-5 text-sm text-[#A8A29A]" }, "← رجوع للمتجر")));
 }
-/* ============ تثبيت الموقع كتطبيق على الجوال ============ */
-let deferredInstallPrompt = null;
-window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredInstallPrompt = e; window.dispatchEvent(new Event("legends-installable")); });
-const isStandaloneApp = () => window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true;
-const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-const INSTALL_HIDE_KEY = "legends-install-hidden";
-function InstallAppButton() {
-    const { t } = React.useContext(StoreLanguage);
-    const [canPrompt, setCanPrompt] = useState(!!deferredInstallPrompt);
-    const [showHelp, setShowHelp] = useState(false);
-    const [hidden, setHidden] = useState(() => { try { return Number(localStorage.getItem(INSTALL_HIDE_KEY) || 0) > Date.now(); } catch { return false; } });
-    const [installed, setInstalled] = useState(isStandaloneApp());
-    useEffect(() => {
-        const onReady = () => setCanPrompt(true);
-        const onInstalled = () => { setInstalled(true); deferredInstallPrompt = null; };
-        window.addEventListener("legends-installable", onReady);
-        window.addEventListener("appinstalled", onInstalled);
-        return () => { window.removeEventListener("legends-installable", onReady); window.removeEventListener("appinstalled", onInstalled); };
-    }, []);
-    const ios = isIOS();
-    if (installed || hidden || !(canPrompt || ios)) return null;
-    const hide = () => { try { localStorage.setItem(INSTALL_HIDE_KEY, String(Date.now() + 7 * 864e5)); } catch {} setHidden(true); };
-    const install = async () => {
-        if (deferredInstallPrompt) {
-            deferredInstallPrompt.prompt();
-            const choice = await deferredInstallPrompt.userChoice.catch(() => null);
-            deferredInstallPrompt = null; setCanPrompt(false);
-            if (choice?.outcome === "accepted") setInstalled(true);
-        } else setShowHelp(true);
-    };
-    return React.createElement(React.Fragment, null,
-        React.createElement("div", { className: "fixed bottom-4 left-4 z-40 flex items-center rounded-full bg-[#2A2724] ring-1 ring-[#5A544C] shadow-lg font-body" },
-            React.createElement("button", { type: "button", onClick: install, className: "min-h-11 ps-4 pe-2 text-sm font-bold text-[#F5F3F0] flex items-center gap-2" },
-                React.createElement("span", { "aria-hidden": true }, "📲"), t("ثبّت التطبيق")),
-            React.createElement("button", { type: "button", onClick: hide, "aria-label": t("إغلاق"), className: "min-h-11 px-3 text-[#8A847B] hover:text-[#F5F3F0]" }, "×")),
-        showHelp && React.createElement("div", { className: "fixed inset-0 bg-black/70 z-50 flex items-end sm:items-center justify-center p-4", onClick: () => setShowHelp(false) },
-            React.createElement("div", { className: "bg-[#2A2724] rounded-2xl max-w-sm w-full p-5 ring-1 ring-[#3A3632] font-body text-[#F5F3F0]", onClick: e => e.stopPropagation() },
-                React.createElement("h2", { className: "font-display font-bold text-lg mb-3" }, t("ثبّت ليجندز ستايل على جوالك")),
-                React.createElement("ol", { className: "space-y-2 text-sm text-[#C4BDB4] list-decimal ps-5" },
-                    React.createElement("li", null, t("اضغط زر المشاركة ⬆️ تحت في Safari")),
-                    React.createElement("li", null, t("اختار «إضافة إلى الشاشة الرئيسية»")),
-                    React.createElement("li", null, t("اضغط «إضافة» — وبيطلع لك التطبيق مع باقي التطبيقات"))),
-                React.createElement("button", { type: "button", onClick: () => setShowHelp(false), className: "mt-4 w-full py-3 rounded-xl bg-[#F5F3F0] text-[#22201E] font-display font-bold" }, t("تمام")))));
-}
-if ("serviceWorker" in navigator && location.protocol === "https:") {
-    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
-}
 /* ============ التطبيق الرئيسي ============ */
 const ENGLISH_LABELS = {
+    "حدد فريقك": "Choose your team",
     "نفذ": "Sold out",
     "آخر قطعة": "Last one",
     "متوفر": "In stock",
@@ -1971,13 +1886,7 @@ const ENGLISH_LABELS = {
     "جاري التحميل…": "Loading…",
     "ما عندك طلبات للحين.": "No orders yet.",
     "تسجيل خروج": "Sign out",
-    "احفظ بياناتي على هذا الجهاز للطلبات الجاية": "Save my details on this device for next time",
-    "ثبّت التطبيق": "Install app",
-    "ثبّت ليجندز ستايل على جوالك": "Install Legends Style on your phone",
-    "اضغط زر المشاركة ⬆️ تحت في Safari": "Tap the Share button ⬆️ in Safari",
-    "اختار «إضافة إلى الشاشة الرئيسية»": "Choose “Add to Home Screen”",
-    "اضغط «إضافة» — وبيطلع لك التطبيق مع باقي التطبيقات": "Tap “Add” — the app appears with your other apps",
-    "تمام": "OK"
+    "احفظ بياناتي على هذا الجهاز للطلبات الجاية": "Save my details on this device for next time"
 };
 const StoreLanguage = React.createContext(null);
 
@@ -2074,7 +1983,6 @@ function App() {
     return React.createElement(StoreLanguage.Provider, { value: { t, isEnglish, formatPrice } },
       React.createElement("div", { dir: isEnglish ? "ltr" : "rtl" },
         React.createElement(GlobalStyle, null),
-        view === "store" && !adminRoute && React.createElement(InstallAppButton, null),
         view === "store" && !adminRoute && React.createElement("button", {
             type: "button",
             onClick: toggleLanguage,
@@ -2094,7 +2002,7 @@ function App() {
             : view === "store"
                 ? (gender === null
                     ? React.createElement(LandingView, { products: products, stockReady: !loading && !productLoadError, onPick: (g) => { setGender(g); window.scrollTo(0, 0); } })
-                    : React.createElement(StoreView, { products: products, cart: cart, setCart: setCart, onOrderPlaced: addOrder, saveProducts: saveProducts, refreshProducts: refreshProducts, gender: gender, stockReady: !loading && !productLoadError, onBack: () => { setGender(null); window.scrollTo(0, 0); } }))
+                    : gender === TEAM_SHOP ? React.createElement(TeamPicker,{products,stockReady: !loading && !productLoadError,onPick:g=>{setGender(g);window.scrollTo(0,0);}}) : React.createElement(StoreView, { key: gender, products: products, cart: cart, setCart: setCart, onOrderPlaced: addOrder, saveProducts: saveProducts, refreshProducts: refreshProducts, gender: gender, stockReady: !loading && !productLoadError, onBack: () => { setGender(gender.startsWith(TEAM_PREFIX) ? TEAM_SHOP : null); window.scrollTo(0, 0); } }))
                 : React.createElement(AdminView, { products: products, orders: orders, saveProducts: saveProducts, saveOrders: saveOrders, refreshProducts: refreshProducts, onError: setSaveError, onSignOut: handleSignOut, onExit: () => { goToStore(); refreshProducts(); } })));
 }
 ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App, null));
