@@ -703,7 +703,12 @@ function detectTeam(value) {
     return /(?:^| )(?:مدريد|madrid)(?: |$)/.test(n) ? "ريال مدريد" : "";
 }
 function technicalKit(p) { return /(?:طقم|اطقم)\s*(?:فني|فنيه)|جهاز\s*فني|technical\s*(?:kit|set)|coach(?:ing)?\s*(?:kit|set)/i.test(normalizeTeam(p.name)); }
+function excludedFromTeams(p) {
+    const category = normalizeTeam(p.category).replace(/ /g, "");
+    return /^(?:احذيه|حذاء|اكسسوارات|اكسسوار|اكسسورات|ملحقات|shoes|footwear|accessories)/.test(category);
+}
 function productTeam(p) {
+    if (excludedFromTeams(p)) return "";
     const name=" "+normalizeTeam(p.name)+" ";
     const explicit=String(p.teamGroup||"").trim();
     const detected=detectTeam(p.name);
@@ -1632,16 +1637,17 @@ function TeamAudit({products,saveProducts}) {
     const [busy,setBusy]=useState(false);
     const [msg,setMsg]=useState("");
     const [page,setPage]=useState(0);
-    const groups=useMemo(()=>{const m=new Map(); for(const p of products){const t=productTeam(p)||"";m.set(t,(m.get(t)||0)+1);}return m;},[products]);
-    const technical=products.filter(technicalKit);
+    const groups=useMemo(()=>{const m=new Map(); for(const p of products){if(excludedFromTeams(p)) continue; const t=productTeam(p)||"";m.set(t,(m.get(t)||0)+1);}return m;},[products]);
+    const technical=products.filter(p=>!excludedFromTeams(p)&&technicalKit(p));
     const options=[...new Set([...TEAM_RULES.map(r=>r[0]),...groups.keys(),"Nike","Adidas"])].filter(Boolean).sort((a,b)=>a.localeCompare(b,"ar"));
-    const visible=products.filter(p=>(filter==="all" || (filter==="technical"?technicalKit(p):filter==="unclassified"?!productTeam(p):productTeam(p)===filter)) && normalizeTeam(p.name+" "+p.category+" "+p.id).replace(/ /g,"").includes(normalizeTeam(query).replace(/ /g,"")));
+    const visible=products.filter(p=>!excludedFromTeams(p) && (filter==="all" || (filter==="technical"?technicalKit(p):filter==="unclassified"?!productTeam(p):productTeam(p)===filter)) && normalizeTeam(p.name+" "+p.category+" "+p.id).replace(/ /g,"").includes(normalizeTeam(query).replace(/ /g,"")));
     const pages=Math.max(1,Math.ceil(visible.length/50)); const current=Math.min(page,pages-1);
     const field="bg-[#332F2B] rounded-lg p-2 text-[#F5F3F0] ring-1 ring-[#46413B]";
     const btn="rounded-lg px-3 py-2 bg-[#EBD79A] text-[#22201E] font-bold disabled:opacity-40";
     const apply=async()=>{
       if(busy||!selected.size)return;
       const items=products.filter(p=>selected.has(p.id));
+      if(items.some(excludedFromTeams)){setMsg("الأحذية والإكسسوارات مستبعدة من تصنيفات الفرق والماركات. أزل تحديدها أولاً.");return;}
       if(!items.length)return;
       if(["Nike","Adidas"].includes(target)&&items.some(p=>detectTeam(p.name)|| (productTeam(p)&&!["Nike","Adidas"].includes(productTeam(p))))){setMsg("لا يمكن نقل منتجات الفرق إلى الماركات. أزل اختيار منتجات الفرق أولاً.");return;}
       if(!window.confirm("حفظ تصنيف "+items.length+" منتج؟ لن يتم تعديل المخزون أو الأسعار."))return;
@@ -1652,7 +1658,7 @@ function TeamAudit({products,saveProducts}) {
     const setF=v=>{setFilter(v);setPage(0);setSelected(new Set());};
     return h("section",{className:"space-y-4"},
       h("h2",{className:"text-2xl font-black"},"مراجعة تصنيف الفرق"),
-      h("p",null,"إجمالي المنتجات: "+products.length+" | مصنفة: "+(products.length-(groups.get("")||0))+" | غير مصنفة: "+(groups.get("")||0)),
+      h("p",null,"إجمالي المنتجات المؤهلة: "+products.filter(p=>!excludedFromTeams(p)).length+" | مستبعدة (أحذية وإكسسوارات): "+products.filter(excludedFromTeams).length+" | مصنفة: "+(products.filter(p=>!excludedFromTeams(p)).length-(groups.get("")||0))+" | غير مصنفة: "+(groups.get("")||0)),
       h("p",{className:"text-[#EBD79A]"},"الأطقم الفنية المكتشفة: "+technical.length+" / 8 — ضمن Adidas: "+technical.filter(p=>productTeam(p)==="Adidas").length+". راجع الأسماء والصور إذا كان العدد مختلفاً."),
       h("div",{className:"flex flex-wrap gap-2"},[["unclassified","غير مصنفة",groups.get("")||0],["technical","الأطقم الفنية",technical.length],...options.map(t=>[t,t,groups.get(t)||0]).filter(x=>x[2]||["Nike","Adidas"].includes(x[0]))].map(([v,label,count])=>h("button",{key:v,disabled:busy,onClick:()=>setF(v),className:field},label+" ("+count+")"))),
       h("div",{className:"flex flex-wrap gap-2"},h("input",{className:field,placeholder:"بحث بالاسم أو القسم أو المعرف",value:query,disabled:busy,onChange:e=>{setQuery(e.target.value);setPage(0);setSelected(new Set());}}),h("select",{className:field,value:filter,disabled:busy,onChange:e=>setF(e.target.value)},h("option",{value:"all"},"كل المنتجات"),h("option",{value:"unclassified"},"غير مصنفة"),h("option",{value:"technical"},"الأطقم الفنية"),options.map(t=>h("option",{key:t,value:t},t)))),
