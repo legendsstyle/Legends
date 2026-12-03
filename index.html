@@ -689,19 +689,28 @@ const TEAM_SHOP = "حدد فريقك";
 const TEAM_PREFIX = "team:";
 const TEAM_RULES = [["مانشستر يونايتد", "Manchester United", "مانشستر يونايتد|مان يونايتد|مانشستر يونايتد|manchester united|man united|man utd"], ["مانشستر سيتي", "Manchester City", "مانشستر سيتي|مان سيتي|manchester city|man city"], ["ريال مدريد", "Real Madrid", "ريال مدريد|ريال المدريد|real madrid"], ["أتلتيكو مدريد", "Atlético Madrid", "اتلتيكو|اتليتكو|اتلتيك مدريد|atletico|atlético"], ["أستون فيلا", "Aston Villa", "استون فيلا|aston villa"], ["إنتر ميلان", "Inter Milan", "انتر|الانتر|inter milan|inter"], ["إنتر ميامي", "Inter Miami", "انتر ميامي|inter miami"], ["ريفر بليت", "River Plate", "ريفر بليت|river plate"], ["غلطة سراي", "Galatasaray", "غلطة سراي|غلطة|galatasaray"], ["هولندا", "Netherlands", "هولندا|netherlands|holland"], ["سويسرا", "Switzerland", "سويسرا|switzerland"], ["باريس سان جيرمان", "PSG", "باريس|سان جيرمان|psg|paris"], ["الاتحاد", "Al Ittihad", "الاتحاد|al ittihad|alittihad"], ["فنربخشة", "Fenerbahçe", "فنربخشة|fenerbahce"], ["باير ليفركوزن", "Leverkusen", "ليفركوزن|leverkusen"], ["فيورنتينا", "Fiorentina", "فيورنتينا|fiorentina"], ["برشلونة", "Barcelona", "برشلون|برشلونة|برشلونه|barcelona|barca|barça"], ["ليفربول", "Liverpool", "ليفربول|liverpool"], ["توتنهام", "Tottenham", "توتنهام|tottenham|spurs"], ["نيوكاسل", "Newcastle", "نيوكاسل|newcastle"], ["مارسيليا", "Marseille", "مارسيليا|مرسيليا|marseille|marcelia"], ["الأرجنتين", "Argentina", "الارجنتين|ارجنتين|argentina"], ["أستراليا", "Australia", "استراليا|australia"], ["ميلان", "AC Milan", "ميلان|ac milan"], ["يوفنتوس", "Juventus", "يوفنتوس|juventus|juve"], ["بوروسيا دورتموند", "Dortmund", "دورتموند|dortmund|bvb"], ["سبورتينغ", "Sporting", "سبورتينغ|سبورتنج|sporting"], ["الهلال", "Al Hilal", "الهلال|al hilal|alhilal"], ["النصر", "Al Nassr", "النصر|al nassr|alnassr"], ["فالنسيا", "Valencia", "فالنسيا|valencia"], ["السعودية", "Saudi Arabia", "السعودية|السعوديه|saudi"], ["البرازيل", "Brazil", "البرازيل|برازيل|brazil"], ["البرتغال", "Portugal", "البرتغال|برتغال|portugal"], ["أوروغواي", "Uruguay", "اوروغواي|اوروجواي|uruguay"], ["كولومبيا", "Colombia", "كولومبيا|colombia"], ["الدنمارك", "Denmark", "الدنمارك|denmark"], ["أرسنال", "Arsenal", "ارسنال|ارسلان|arsenal"], ["تشيلسي", "Chelsea", "تشيلسي|شيلسي|chelsea"], ["بنفيكا", "Benfica", "بنفيكا|benfica"], ["الأهلي", "Al Ahli", "الاهلي|al ahli|alahli"], ["إشبيلية", "Sevilla", "اشبيلية|sevilla"], ["المغرب", "Morocco", "المغرب|مغربي|morocco"], ["إسبانيا", "Spain", "اسبانيا|اسباني|spain"], ["ألمانيا", "Germany", "المانيا|المانيه|germany"], ["إنجلترا", "England", "انجلترا|انكلترا|انجلاند|england"], ["إيطاليا", "Italy", "ايطاليا|italy"], ["بلجيكا", "Belgium", "بلجيكا|belgium"], ["اليابان", "Japan", "اليابان|يابان|japan"], ["أمريكا", "USA", "امريكا|امريكي|usa|america"], ["المكسيك", "Mexico", "المكسيك|مكسيك|mexico"], ["كرواتيا", "Croatia", "كرواتيا|croatia"], ["الجزائر", "Algeria", "الجزائر|algeria"], ["تونس", "Tunisia", "تونس|tunisia"], ["تركيا", "Türkiye", "تركيا|turkey|turkiye"], ["النرويج", "Norway", "النرويج|norway"], ["السنغال", "Senegal", "السنغال|senegal"], ["نيجيريا", "Nigeria", "نيجيريا|nigeria"], ["نابولي", "Napoli", "نابولي|napoli"], ["بايرن ميونخ", "Bayern Munich", "بايرن|bayern"], ["سيلتك", "Celtic", "سيلتك|celtic"], ["لاتسيو", "Lazio", "لاتسيو|lazio"], ["فرنسا", "France", "فرنسا|france"], ["العراق", "Iraq", "العراق|iraq"], ["السويد", "Sweden", "السويد|sweden"], ["كندا", "Canada", "كندا|canada"], ["بورتو", "Porto", "بورتو|porto"], ["أياكس", "Ajax", "اياكس|ajax"], ["كوريا الجنوبية", "South Korea", "كوريا|korea"], ["مصر", "Egypt", "مصر|egypt"], ["قطر", "Qatar", "قطر|qatar"], ["روما", "Roma", "روما|roma"], ["بوكا جونيورز", "Boca Juniors", "بوكا|boca"], ["عمان", "Oman", "عمان|oman"]];
 const NATIONAL_TEAMS = new Set(["هولندا", "سويسرا", "الأرجنتين", "أستراليا", "السعودية", "البرازيل", "البرتغال", "أوروغواي", "كولومبيا", "الدنمارك", "المغرب", "إسبانيا", "ألمانيا", "إنجلترا", "إيطاليا", "بلجيكا", "اليابان", "أمريكا", "المكسيك", "كرواتيا", "الجزائر", "تونس", "تركيا", "النرويج", "السنغال", "نيجيريا", "فرنسا", "العراق", "السويد", "كندا", "كوريا الجنوبية", "مصر", "قطر", "عمان"]);
-const normalizeTeam = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f\u064b-\u065f\u0640]/g, "").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
-const TEAM_ALIASES = TEAM_RULES.flatMap(([ar,en,aliases]) => aliases.split("|").map(a => [normalizeTeam(a), ar])).sort((a,b) => b[0].length-a[0].length);
+const normalizeTeam = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f\u064b-\u065f\u0640]/g, "").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+const EXTRA_TEAM_ALIASES = {"إنتر ميامي":"انترميامي|انتر ميامي|انتر مايامي|intermiami|inter miami cf", "إنتر ميلان":"انترميلان|انتر ميلان|internazionale", "ريال مدريد":"ريالمدريد|ريال|realmadrid", "مانشستر يونايتد":"مانشستريونايتد|مانيو|manutd", "مانشستر سيتي":"مانشسترسيتي|مانسيتي|mancity", "برشلونة":"برشلونه|برشلونه|برشلونا|fcb", "بايرن ميونخ":"بايرنميونخ|بايرن مونيخ|بايرن ميونك|bayernmunich", "أرسنال":"ارسنل|ارسنال", "باريس سان جيرمان":"باريسسانجيرمان|باريس سان جرمان|parissaintgermain", "يوفنتوس":"يوفي|يوفينتوس", "أتلتيكو مدريد":"اتليتكو مدريد|اتلتيكومدريد", "بوروسيا دورتموند":"بوروسيا دورتمند|دورتمند"};
+const TEAM_ALIASES = TEAM_RULES.flatMap(([ar,en,aliases]) => [ar,en,...aliases.split("|"),...(EXTRA_TEAM_ALIASES[ar]||"").split("|")].filter(Boolean).flatMap(a=>{const n=normalizeTeam(a); return [[n,ar],[n.replace(/ /g,""),ar]];})).sort((a,b)=>b[0].length-a[0].length);
+function detectTeam(value) {
+    const n=normalizeTeam(value), spaced=" "+n+" ";
+    const words=n.split(" ");
+    const joined=new Set();
+    for(let i=0;i<words.length;i++) for(let j=i+1;j<=Math.min(i+5,words.length);j++) joined.add(words.slice(i,j).join(""));
+    return TEAM_ALIASES.find(([alias])=>spaced.includes(" "+alias+" ") || (alias.length>=5 && joined.has(alias)))?.[1] || "";
+}
+function technicalKit(p) { return /(?:طقم|اطقم)\s*(?:فني|فنيه)|جهاز\s*فني|technical\s*(?:kit|set)|coach(?:ing)?\s*(?:kit|set)/i.test(normalizeTeam(p.name)); }
 function productTeam(p) {
-    const name = " " + normalizeTeam(p.name) + " ";
-    const detected = TEAM_ALIASES.find(([a]) => name.includes(" " + a + " "))?.[1];
-    const explicit = String(p.teamGroup || "").trim();
-    if (explicit === "__none__") return "";
-    if (explicit && explicit !== "Nike" && explicit !== "Adidas") return explicit;
-    if (detected) return detected;
-    if (/طقم\s+(?:فني|فنيه|فنية)|اطقم\s+فني|جهاز فني/.test(name)) return "Adidas";
-    if (explicit) return explicit;
-    if (/ (?:adidas|اديداس|اديدز) /.test(name)) return "Adidas";
-    if (/ (?:nike|نايك|نيك) /.test(name)) return "Nike";
+    const name=" "+normalizeTeam(p.name)+" ";
+    const explicit=String(p.teamGroup||"").trim();
+    const detected=detectTeam(p.name);
+    if(explicit==="__none__") return "";
+    if(explicit && !["Nike","Adidas"].includes(explicit)) return detectTeam(explicit)||explicit;
+    if(detected) return detected;
+    if(technicalKit(p)) return "Adidas";
+    if(explicit) return explicit;
+    if(/(?:^| )(?:(?:adidas|اديداس|اديدز|ادداس)[0-9]*)(?: |$)/.test(name)) return "Adidas";
+    if(/(?:^| )(?:(?:nike|نايك|نايكي|نيك|نايكه|نايكك)[0-9]*)(?: |$)/.test(name)) return "Nike";
     return "";
 }
 function teamLabel(team, english) { return english ? (TEAM_RULES.find(r => r[0] === team)?.[1] || team) : team; }
@@ -1552,7 +1561,7 @@ function ProductForm({ initial, onSave, onAutoSave, onCancel }) {
                     React.createElement(X, { size: 20 }))),
             React.createElement("div", { className: "p-4 space-y-3 overflow-y-auto flex-1" },
                 React.createElement("input", { placeholder: "\u0627\u0633\u0645 \u0627\u0644\u0645\u0646\u062A\u062C", value: name, onChange: e => setName(e.target.value), className: "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0] placeholder-[#7A746C] outline-none" }),
-                React.createElement("label", {className:"block text-sm text-[#F5F3F0]"}, "حدد فريقك (تصنيف إضافي فقط)", React.createElement("input",{list:"team-options",value:teamGroup,onChange:e=>setTeamGroup(e.target.value),placeholder:"تلقائي من اسم المنتج — أو اكتب الفريق",className:"w-full bg-[#332F2B] rounded-lg px-3 py-2.5"}), React.createElement("datalist",{id:"team-options"}, [...TEAM_RULES.map(r=>r[0]),"Nike","Adidas","__none__"].map(x=>React.createElement("option",{key:x,value:x}))), React.createElement("small",null,"التصنيف الحالي: "+(productTeam({name,teamGroup})||"غير مصنف")+" — __none__ للإخفاء من القسم الجديد")),
+                React.createElement("label", {className:"block text-sm text-[#F5F3F0]"}, "حدد فريقك (تصنيف إضافي فقط)", React.createElement("input",{list:"team-options",value:teamGroup,onChange:e=>setTeamGroup(e.target.value),placeholder:"تلقائي من اسم المنتج — أو اكتب الفريق",className:"w-full bg-[#332F2B] rounded-lg px-3 py-2.5"}), React.createElement("datalist",{id:"team-options"}, [...TEAM_RULES.map(r=>r[0]),"Nike","Adidas","__none__"].map(x=>React.createElement("option",{key:x,value:x}))), React.createElement("small",null,"التصنيف الحالي: "+(productTeam({name,teamGroup,category})||"غير مصنف")+" — __none__ للإخفاء من القسم الجديد")),
                 React.createElement("div", { className: "flex items-center gap-3" },
                     image
                         ? React.createElement("img", { src: image, alt: "preview", className: "w-16 h-16 rounded-lg object-cover ring-1 ring-[#46413B]" })
@@ -1611,6 +1620,44 @@ function ProductForm({ initial, onSave, onAutoSave, onCancel }) {
                 }, className: "w-full py-3 rounded-xl bg-[#F5F3F0] disabled:bg-[#332F2B] disabled:text-[#8A847B] text-[#22201E] font-display font-bold" }, saving ? "جاري الحفظ…" : "حفظ المنتج")))));
 }
 /* ============ لوحة التحكم ============ */
+function TeamAudit({products,saveProducts}) {
+    const h=React.createElement;
+    const [query,setQuery]=useState("");
+    const [filter,setFilter]=useState("all");
+    const [selected,setSelected]=useState(new Set());
+    const [target,setTarget]=useState("");
+    const [busy,setBusy]=useState(false);
+    const [msg,setMsg]=useState("");
+    const [page,setPage]=useState(0);
+    const groups=useMemo(()=>{const m=new Map(); for(const p of products){const t=productTeam(p)||"";m.set(t,(m.get(t)||0)+1);}return m;},[products]);
+    const technical=products.filter(technicalKit);
+    const options=[...new Set([...TEAM_RULES.map(r=>r[0]),...groups.keys(),"Nike","Adidas"])].filter(Boolean).sort((a,b)=>a.localeCompare(b,"ar"));
+    const visible=products.filter(p=>(filter==="all" || (filter==="technical"?technicalKit(p):filter==="unclassified"?!productTeam(p):productTeam(p)===filter)) && normalizeTeam(p.name+" "+p.category+" "+p.id).replace(/ /g,"").includes(normalizeTeam(query).replace(/ /g,"")));
+    const pages=Math.max(1,Math.ceil(visible.length/50)); const current=Math.min(page,pages-1);
+    const field="bg-[#332F2B] rounded-lg p-2 text-[#F5F3F0] ring-1 ring-[#46413B]";
+    const btn="rounded-lg px-3 py-2 bg-[#EBD79A] text-[#22201E] font-bold disabled:opacity-40";
+    const apply=async()=>{
+      if(busy||!selected.size)return;
+      const items=products.filter(p=>selected.has(p.id));
+      if(!items.length)return;
+      if(["Nike","Adidas"].includes(target)&&items.some(p=>detectTeam(p.name)|| (productTeam(p)&&!["Nike","Adidas"].includes(productTeam(p))))){setMsg("لا يمكن نقل منتجات الفرق إلى الماركات. أزل اختيار منتجات الفرق أولاً.");return;}
+      if(!window.confirm("حفظ تصنيف "+items.length+" منتج؟ لن يتم تعديل المخزون أو الأسعار."))return;
+      setBusy(true);setMsg(""); let done=0,failed=0;
+      try {for(const p of items){try{const r=await sbRequest("products_norm?id=eq."+encodeURIComponent(p.id)+"&select=id",{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({team_group:target||null})});const rows=await r.json();if(!rows.some(row=>row.id===p.id))throw Error("not saved");saveProducts(old=>old.map(x=>x.id===p.id?{...x,teamGroup:target}:x));setSelected(old=>{const n=new Set(old);n.delete(p.id);return n;});done++;}catch(e){failed++;}setMsg("تم حفظ "+done+" — تعذر حفظ "+failed);}}finally{setBusy(false);}
+    };
+    const choose=(ids,checked)=>setSelected(old=>{const n=new Set(old);for(const id of ids) checked?n.add(id):n.delete(id);return n;});
+    const setF=v=>{setFilter(v);setPage(0);setSelected(new Set());};
+    return h("section",{className:"space-y-4"},
+      h("h2",{className:"text-2xl font-black"},"مراجعة تصنيف الفرق"),
+      h("p",null,"إجمالي المنتجات: "+products.length+" | مصنفة: "+(products.length-(groups.get("")||0))+" | غير مصنفة: "+(groups.get("")||0)),
+      h("p",{className:"text-[#EBD79A]"},"الأطقم الفنية المكتشفة: "+technical.length+" / 8 — ضمن Adidas: "+technical.filter(p=>productTeam(p)==="Adidas").length+". راجع الأسماء والصور إذا كان العدد مختلفاً."),
+      h("div",{className:"flex flex-wrap gap-2"},[["unclassified","غير مصنفة",groups.get("")||0],["technical","الأطقم الفنية",technical.length],...options.map(t=>[t,t,groups.get(t)||0]).filter(x=>x[2]||["Nike","Adidas"].includes(x[0]))].map(([v,label,count])=>h("button",{key:v,disabled:busy,onClick:()=>setF(v),className:field},label+" ("+count+")"))),
+      h("div",{className:"flex flex-wrap gap-2"},h("input",{className:field,placeholder:"بحث بالاسم أو القسم أو المعرف",value:query,disabled:busy,onChange:e=>{setQuery(e.target.value);setPage(0);setSelected(new Set());}}),h("select",{className:field,value:filter,disabled:busy,onChange:e=>setF(e.target.value)},h("option",{value:"all"},"كل المنتجات"),h("option",{value:"unclassified"},"غير مصنفة"),h("option",{value:"technical"},"الأطقم الفنية"),options.map(t=>h("option",{key:t,value:t},t)))),
+      h("div",{className:"flex flex-wrap gap-2 items-center"},h("button",{className:btn,disabled:busy,onClick:()=>choose(visible.map(p=>p.id),true)},"تحديد نتائج البحث ("+visible.length+")"),h("button",{className:field,disabled:busy,onClick:()=>setSelected(new Set())},"إلغاء التحديد"),h("span",null,"المحدد: "+selected.size),h("select",{className:field,value:target,disabled:busy,onChange:e=>setTarget(e.target.value)},h("option",{value:""},"تصنيف تلقائي"),h("option",{value:"__none__"},"إخفاء من حدد فريقك"),options.map(t=>h("option",{key:t,value:t},t))),h("button",{className:btn,disabled:busy||!selected.size,onClick:apply},busy?"جاري الحفظ…":"حفظ التصنيف الجماعي")),
+      h("p",{role:"status"},msg),
+      h("div",{className:"space-y-2"},visible.slice(current*50,current*50+50).map(p=>h("label",{key:p.id,className:"flex items-center gap-3 bg-[#2A2724] rounded-xl p-2"},h("input",{type:"checkbox",checked:selected.has(p.id),disabled:busy,onChange:e=>choose([p.id],e.target.checked)}),h(CatalogImage,{product:p,className:"w-14 h-14 shrink-0 object-contain rounded"}),h("div",{className:"flex-1 min-w-0"},h("div",{className:"font-bold"},p.name),h("small",null,p.category+" | "+p.id),h("div",{className:"text-[#EBD79A] text-sm"},(productTeam(p)||"غير مصنف")+(p.teamGroup?" — يدوي":" — تلقائي")),h("small",null,p.variants.map(v=>v.size+" / "+v.color+": "+v.stock).join(" · ")))))),
+      h("div",{className:"flex items-center gap-3"},h("button",{className:field,disabled:current===0||busy,onClick:()=>setPage(current-1)},"السابق"),h("span",null,(current+1)+" / "+pages),h("button",{className:field,disabled:current+1>=pages||busy,onClick:()=>setPage(current+1)},"التالي")));
+}
 function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts, onExit, onSignOut, onError }) {
     const [tab, setTab] = useState("overview");
     const [editing, setEditing] = useState(null);
@@ -1689,11 +1736,12 @@ function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts
                     React.createElement("button", { onClick: onExit, className: "text-sm text-[#A8A29A] flex items-center gap-1 whitespace-nowrap" },
                         React.createElement(ChevronLeft, { size: 16 }),
                         " \u0631\u062C\u0648\u0639 \u0644\u0644\u0645\u062A\u062C\u0631"))),
-            React.createElement("div", { className: "max-w-5xl mx-auto px-4 flex gap-1 pb-2" }, [["overview", "نظرة عامة", LayoutGrid], ["products", "المنتجات", Package], ["orders", "الطلبات", ClipboardList]].map(([id, label, Icon]) => (React.createElement("button", { key: id, onClick: () => setTab(id), className: `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-bold ${tab === id ? "bg-[#F5F3F0] text-[#22201E]" : "text-[#A8A29A]"}` },
+            React.createElement("div", { className: "max-w-5xl mx-auto px-4 flex flex-wrap gap-1 pb-2" }, [["overview", "نظرة عامة", LayoutGrid], ["products", "المنتجات", Package], ["orders", "الطلبات", ClipboardList], ["teams", "مراجعة الفرق", LayoutGrid]].map(([id, label, Icon]) => (React.createElement("button", { key: id, onClick: () => setTab(id), className: `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-bold ${tab === id ? "bg-[#F5F3F0] text-[#22201E]" : "text-[#A8A29A]"}` },
                 React.createElement(Icon, { size: 14 }),
                 " ",
                 label))))),
         React.createElement("div", { className: "max-w-5xl mx-auto px-4 py-6" },
+            tab === "teams" && React.createElement(TeamAudit,{products,saveProducts}),
             tab === "overview" && (React.createElement("div", { className: "space-y-6" },
                 React.createElement("div", { className: "grid grid-cols-2 md:grid-cols-4 gap-3" },
                     React.createElement("div", { className: "bg-[#2A2724] rounded-xl p-4 ring-1 ring-[#3A3632]" },
