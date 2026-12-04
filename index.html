@@ -722,7 +722,7 @@ function productTeam(p) {
     return "";
 }
 function teamLabel(team, english) { return english ? (TEAM_RULES.find(r => r[0] === team)?.[1] || team) : team; }
-const TEAM_ART = {"ريال مدريد":"madrid","برشلونة":"barcelona","مانشستر يونايتد":"united","يوفنتوس":"juventus","ليفربول":"liverpool","مانشستر سيتي":"city","تشيلسي":"chelsea","أرسنال":"arsenal","توتنهام":"tottenham","ميلان":"milan","إنتر ميلان":"inter-milan","إنتر ميامي":"inter-miami","نابولي":"napoli","نيوكاسل":"newcastle"};
+const TEAM_ART = {"ريال مدريد":"madrid","برشلونة":"barcelona","مانشستر يونايتد":"united","يوفنتوس":"juventus","ليفربول":"liverpool","مانشستر سيتي":"city","تشيلسي":"chelsea","أرسنال":"arsenal","توتنهام":"tottenham","ميلان":"milan","إنتر ميلان":"inter-milan","إنتر ميامي":"inter-miami","نابولي":"napoli","نيوكاسل":"newcastle","بايرن ميونخ":"bayern","باريس سان جيرمان":"psg","بنفيكا":"benfica","مارسيليا":"marseille","ريال بيتيس":"betis"};
 function TeamArtwork({team,kind}) {
     const slug = TEAM_ART[team];
     const [failed,setFailed] = useState(false);
