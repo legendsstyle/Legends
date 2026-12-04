@@ -722,6 +722,13 @@ function productTeam(p) {
     return "";
 }
 function teamLabel(team, english) { return english ? (TEAM_RULES.find(r => r[0] === team)?.[1] || team) : team; }
+const TEAM_ART = {"ريال مدريد":"madrid","برشلونة":"barcelona","مانشستر يونايتد":"united","يوفنتوس":"juventus"};
+function TeamArtwork({team,kind}) {
+    const slug = TEAM_ART[team];
+    const [failed,setFailed] = useState(false);
+    if (!slug || failed) return null;
+    return React.createElement("img", {src:"./legends-assets/teams/"+slug+"-"+kind+".webp",alt:team,loading:kind==="logo"?"lazy":"eager",decoding:"async",onError:()=>setFailed(true),className:kind==="logo"?"w-full aspect-[4/3] object-cover rounded-xl":"w-full aspect-[16/5] object-cover rounded-2xl"});
+}
 function TeamPicker({products, onPick, stockReady}) {
     const {isEnglish} = React.useContext(StoreLanguage);
     const [query,setQuery] = useState("");
@@ -735,7 +742,7 @@ function TeamPicker({products, onPick, stockReady}) {
         React.createElement("input",{value:query,onChange:e=>setQuery(e.target.value),placeholder:isEnglish?"Search teams…":"ابحث عن فريقك…",className:"w-full rounded-xl bg-white ring-1 ring-[#ddd5c8] px-4 py-3"}),
         !stockReady && React.createElement("p",null,isEnglish?"Waiting for product data…":"بانتظار بيانات المنتجات…"),
         sections.map(([ar,en,teams])=>{const visible=teams.filter(x=>(normalizeTeam(x+" "+teamLabel(x,true)).includes(normalizeTeam(query)) || (!!query.trim() && detectTeam(query) === x))).sort((a,b)=>teamLabel(a,isEnglish).localeCompare(teamLabel(b,isEnglish))); return visible.length ? React.createElement("section",{key:ar},React.createElement("h2",{className:"text-xl font-bold mb-3"},isEnglish?en:ar),React.createElement("div",{className:"grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"},visible.map(team=>React.createElement("button",{key:team,onClick:()=>onPick(TEAM_PREFIX+team),className:"bg-white rounded-2xl overflow-hidden ring-1 ring-[#ddd5c8] hover:ring-[#C9A227] text-center p-3"},
-          groups.get(team)?.[0] ? React.createElement(CatalogImage,{product:groups.get(team)[0],className:"aspect-square w-full rounded-xl overflow-hidden object-contain"}) : React.createElement("div",{className:"aspect-square flex items-center justify-center text-2xl font-black"},team),React.createElement("div",{className:"font-bold mt-2"},teamLabel(team,isEnglish)),React.createElement("small",{className:"text-[#746a59]"},(groups.get(team)?.length||0)+(isEnglish?" items":" منتج")))))):null;})
+          TEAM_ART[team] ? React.createElement(TeamArtwork,{key:team,team,kind:"logo"}) : groups.get(team)?.[0] ? React.createElement(CatalogImage,{product:groups.get(team)[0],className:"aspect-square w-full rounded-xl overflow-hidden object-contain"}) : React.createElement("div",{className:"aspect-square flex items-center justify-center text-2xl font-black"},team),React.createElement("div",{className:"font-bold mt-2"},teamLabel(team,isEnglish)),React.createElement("small",{className:"text-[#746a59]"},(groups.get(team)?.length||0)+(isEnglish?" items":" منتج")))))):null;})
       ));
 }
 
@@ -1413,6 +1420,7 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
                 React.createElement("button", { onClick: () => setShowCart(true), className: "men-landing-cart relative w-10 h-10 rounded-xl bg-[#2A2724] flex items-center justify-center text-[#E7E3DE] ring-1 ring-[#3A3632]" },
                     React.createElement(ShoppingCart, { size: 18 }),
                     cart.length > 0 && React.createElement("span", { className: "absolute -top-1.5 -left-1.5 bg-[#C9A227] text-[#22201E] text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center" }, cart.reduce((s, i) => s + i.qty, 0))))),
+        team && TEAM_ART[team] && React.createElement("div",{className:"max-w-5xl mx-auto px-4 pt-4"},React.createElement(TeamArtwork,{key:team,team,kind:"stadium"})),
         React.createElement("section", { className: "men-landing-hero relative overflow-hidden border-b border-[#3A3632]" },
             React.createElement("div", {
                 "aria-hidden": true,
