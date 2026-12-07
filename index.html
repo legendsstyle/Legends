@@ -93,7 +93,7 @@ body{margin:0;background:#22201E;}
 }
 
 /* على الشاشات الصغيرة جداً نخفي الفيديو ونكتفي بالخلفية المتحركة */
-@media (max-width:480px){ .ls-video-wrap,.ls-video-shield,.ls-video-veil{display:none} }
+
 @media (prefers-reduced-motion:reduce){ .ls-video-wrap,.ls-video-shield,.ls-video-veil{display:none} }
 
 /* ===== ظهور تدريجي عند التمرير ===== */
@@ -1161,26 +1161,28 @@ function LandingView({ products, stockReady, onPick }) {
     useReveal();
     const [showHeroVideo, setShowHeroVideo] = useState(false);
     useEffect(() => {
-        const media = window.matchMedia("(min-width: 481px) and (prefers-reduced-motion: no-preference)");
+        const media = window.matchMedia("(prefers-reduced-motion: no-preference)");
         const connection = navigator.connection;
         let timer;
         const update = () => {
             clearTimeout(timer);
-            if (!media.matches || connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType || "")) {
+            if (!stockReady || document.hidden || !media.matches || connection?.saveData || /^(slow-2g|2g|3g)$/.test(connection?.effectiveType || "")) {
                 setShowHeroVideo(false);
                 return;
             }
-            timer = setTimeout(() => setShowHeroVideo(true), 1200);
+            timer = setTimeout(() => setShowHeroVideo(true), 1500);
         };
         update();
         media.addEventListener?.("change", update);
         connection?.addEventListener?.("change", update);
+        document.addEventListener("visibilitychange", update);
         return () => {
             clearTimeout(timer);
             media.removeEventListener?.("change", update);
             connection?.removeEventListener?.("change", update);
+            document.removeEventListener("visibilitychange", update);
         };
-    }, []);
+    }, [stockReady]);
 
     const STATS = [
         { n: stockReady ? products.reduce((sum, product) => sum + totalStock(product), 0).toLocaleString("ar-OM") : "…", l: t("قطعة متوفرة") },
