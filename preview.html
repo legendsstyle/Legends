@@ -922,8 +922,9 @@ function ProductRack({ products, total, onOpen, onMore }) {
     useEffect(() => { moreAsked.current = 0; }, [products.length]);
     const items = () => scroller.current ? Array.from(scroller.current.querySelectorAll(".ls-rack-item")) : [];
     const go = (step) => {
-        const list = items(); const next = list[Math.max(0, Math.min(list.length - 1, active + step))];
-        if (next) next.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+        const sc = scroller.current; if (!sc) return;
+        const rtl = getComputedStyle(sc).direction === "rtl";
+        sc.scrollBy({ left: step * (rtl ? -1 : 1) * sc.clientWidth * .8, behavior: "smooth" });
     };
     useEffect(() => {
         const sc = scroller.current; if (!sc) return;
@@ -933,7 +934,7 @@ function ProductRack({ products, total, onOpen, onMore }) {
         let lastScroll = sc.scrollLeft, lastX = null, raf = 0, last = performance.now(), cur = -1;
         const onScroll = () => {
             const d = sc.scrollLeft - lastScroll; lastScroll = sc.scrollLeft;
-            if (!reduce) items().forEach(el => { get(el).v += Math.max(-1.4, Math.min(1.4, -d * .025)); });
+            if (!reduce) items().forEach(el => { get(el).v += Math.max(-1.4, Math.min(1.4, -d * .02)); });
         };
         const onMove = e => {
             if (lastX !== null && !reduce) {
@@ -960,14 +961,12 @@ function ProductRack({ products, total, onOpen, onMore }) {
                     s.v += (-.05 * s.a - .07 * s.v + Math.sin(time / 1700 + s.ph) * .05) * dt; s.a += s.v * dt;
                     s.a = Math.max(-14, Math.min(14, s.a));
                 }
-                const k = Math.min(dist, 2);
-                const sw = el.firstElementChild;
-                sw.style.transform = "rotate(" + (reduce ? 0 : s.a).toFixed(2) + "deg) scale(" + (1 - k * .13).toFixed(3) + ")";
-                sw.style.opacity = (1 - k * .28).toFixed(2);
+                const k = Math.min(dist, 3);
+                el.firstElementChild.style.transform = "rotate(" + (reduce ? 0 : s.a).toFixed(2) + "deg) scale(" + (1 - k * .05).toFixed(3) + ")";
             });
             if (best !== cur) { cur = best; setActive(best); }
             const list = items();
-            if (list.length && best >= list.length - 4 && list.length < total && moreAsked.current !== list.length) { moreAsked.current = list.length; onMore(); }
+            if (list.length && best >= list.length - 8 && list.length < total && moreAsked.current !== list.length) { moreAsked.current = list.length; onMore(); }
             raf = requestAnimationFrame(tick);
         };
         sc.addEventListener("scroll", onScroll, { passive: true });
@@ -989,22 +988,17 @@ function ProductRack({ products, total, onOpen, onMore }) {
                 return React.createElement("div", { key: p.id, className: "ls-rack-item", role: "listitem" },
                     React.createElement("div", { className: "ls-rack-swing" },
                         RACK_HOOK,
-                        React.createElement("button", { type: "button", onClick: () => onOpen(p), className: "ls-rack-card text-start", "aria-label": p.name },
-                            React.createElement("div", { className: `ls-rack-photo ${colors.bg}` },
-                                React.createElement(CatalogImage, { product: p, className: "w-full h-full object-contain p-2 flex items-center justify-center",
-                                    placeholder: React.createElement("span", { className: "font-display font-black text-[#F5F3F0]/10 text-7xl select-none" }, p.name.slice(0, 2)) }),
-                                p.onOffer && React.createElement("span", { className: "absolute top-2 left-2 text-[11px] font-body font-bold px-2 py-1 rounded-full bg-[#C9A227] text-[#22201E]" }, p.oldPrice > p.price ? t("عرض −") + Math.round((1 - p.price / p.oldPrice) * 100) + "%" : t("عرض"))),
-                            React.createElement("div", { className: "p-3 space-y-1.5" },
-                                React.createElement("h3", { className: "font-display font-bold text-[#F5F3F0] leading-snug text-sm sm:text-base" }, p.name),
-                                React.createElement("div", { className: "flex items-center justify-between gap-2" },
-                                    p.price > 0
-                                        ? React.createElement("span", { className: "font-display font-black text-[#C9A227]" }, formatPrice(p.price))
-                                        : React.createElement("span", { className: "font-body text-xs text-[#F0A0A0]" }, t("السعر غير محدد")),
-                                    React.createElement(StockBadge, { stock: stock }))))));
+                        React.createElement("button", { type: "button", onClick: () => onOpen(p), className: "ls-rack-card", "aria-label": p.name + (p.price > 0 ? " — " + formatPrice(p.price) : ""), title: p.name },
+                            React.createElement("div", { className: "ls-rack-photo" },
+                                React.createElement(CatalogImage, { product: p, className: "w-full h-full object-contain flex items-center justify-center",
+                                    placeholder: React.createElement("span", { className: "font-display font-black text-[#22201E]/10 text-4xl select-none" }, p.name.slice(0, 2)) }),
+                                p.onOffer && React.createElement("span", { className: "ls-rack-offer font-body" }, t("عرض"))),
+                            React.createElement("div", { className: "ls-rack-price font-display" },
+                                p.price > 0 ? formatPrice(p.price) : t("\u0627\u0644\u0633\u0639\u0631 \u063A\u064A\u0631 \u0645\u062D\u062F\u062F")))));
             })),
         React.createElement("div", { className: "ls-rack-nav font-body" },
             React.createElement("button", { type: "button", onClick: () => go(-1), "aria-label": t("السابق"), className: "ls-rack-btn" }, isEnglish ? "‹" : "›"),
-            React.createElement("span", { className: "text-sm text-[#A8A29A]", "aria-live": "polite" }, (active + 1).toLocaleString(isEnglish ? "en-OM" : "ar-OM") + " / " + total.toLocaleString(isEnglish ? "en-OM" : "ar-OM")),
+            React.createElement("span", { className: "text-sm text-[#A8A29A]", "aria-live": "polite" }, total.toLocaleString(isEnglish ? "en-OM" : "ar-OM") + (isEnglish ? " items — swipe to browse" : " قطعة — اسحب للتصفّح")),
             React.createElement("button", { type: "button", onClick: () => go(1), "aria-label": t("التالي"), className: "ls-rack-btn" }, isEnglish ? "›" : "‹")));
 }
 /* ============ مودال تفاصيل المنتج + إضافة للسلة ============ */
@@ -2358,23 +2352,28 @@ function App() {
 ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App, null));
 </script>
 <style id="ls-rack-css">
-/* رفّ الملابس: علّاقة وحدة تتمرّر يمين ويسار */
-.ls-rack{position:relative;padding-top:18px}
-.ls-rack-rail{position:absolute;top:18px;left:0;right:0;height:10px;border-radius:5px;background:linear-gradient(#f3e6b8,#C9A227 45%,#6e5812);box-shadow:0 8px 12px -6px rgba(0,0,0,.6);z-index:2}
-.ls-rack-rail::before,.ls-rack-rail::after{content:"";position:absolute;top:-16px;width:8px;height:22px;border-radius:3px;background:linear-gradient(90deg,#6e5812,#e4d18f,#6e5812)}
-.ls-rack-rail::before{right:6%}.ls-rack-rail::after{left:6%}
-.ls-rack-scroll{display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding:0 calc(50% - min(31vw,120px)) 22px;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+/* رفّ الملابس: علّاقة وحدة تتمرّر يمين ويسار، 5 قطع أو أكثر في كل شاشة */
+.ls-rack{position:relative;padding-top:16px}
+.ls-rack-rail{position:absolute;top:16px;left:0;right:0;height:9px;border-radius:5px;background:linear-gradient(#f3e6b8,#C9A227 45%,#6e5812);box-shadow:0 8px 12px -6px rgba(0,0,0,.45)}
+.ls-rack-rail::before,.ls-rack-rail::after{content:"";position:absolute;top:-14px;width:7px;height:20px;border-radius:3px;background:linear-gradient(90deg,#6e5812,#e4d18f,#6e5812)}
+.ls-rack-rail::before{right:4%}.ls-rack-rail::after{left:4%}
+.ls-rack-scroll{display:flex;overflow-x:auto;overflow-y:hidden;padding:0 6px 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scroll-snap-type:x proximity}
 .ls-rack-scroll::-webkit-scrollbar{display:none}
-.ls-rack-item{flex:0 0 min(62vw,240px);scroll-snap-align:center;position:relative;z-index:3}
-.ls-rack-swing{transform-origin:50% 4px;will-change:transform,opacity;transition:opacity .2s}
-.ls-rack-hook{display:block;width:46%;margin:0 auto -4px;overflow:visible}
-.ls-rack-card{display:block;width:100%;background:#2A2724;border-radius:16px;overflow:hidden;box-shadow:0 22px 26px -14px rgba(0,0,0,.7);outline:none;border:0;padding:0;cursor:pointer}
-.ls-rack-card:focus-visible{box-shadow:0 0 0 3px #C9A227}
-.ls-rack-photo{position:relative;height:clamp(220px,58vw,290px);overflow:hidden;display:flex;align-items:center;justify-content:center}
-.ls-rack-nav{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:4px}
-.ls-rack-btn{width:46px;height:46px;border-radius:50%;background:#2A2724;color:#F5F3F0;font-size:26px;line-height:1;border:1px solid #3A3632}
+.ls-rack-item{flex:0 0 calc(100% / 5.3);max-width:190px;scroll-snap-align:center;position:relative}
+@media (min-width:640px){.ls-rack-item{flex-basis:calc(100% / 6.3)}}
+@media (max-width:639px){.ls-rack{margin-inline:-16px}.ls-rack-scroll{padding-inline:2px}}
+.ls-rack-swing{transform-origin:50% 3px;will-change:transform;mix-blend-mode:multiply}
+.ls-rack-hook{display:block;width:44%;margin:0 auto -2px;overflow:visible}
+.ls-rack-card{display:block;width:100%;background:none;border:0;padding:0;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
+.ls-rack-card:focus-visible .ls-rack-photo{outline:2px solid #C9A227;outline-offset:2px;border-radius:12px}
+.ls-rack-photo{position:relative;aspect-ratio:3/4;display:flex;align-items:center;justify-content:center}
+.ls-rack-photo img{-webkit-mask-image:radial-gradient(ellipse 58% 56% at 50% 52%,#000 62%,transparent 100%);mask-image:radial-gradient(ellipse 58% 56% at 50% 52%,#000 62%,transparent 100%);filter:drop-shadow(0 10px 8px rgba(0,0,0,.12));transition:transform .25s}
+.ls-rack-card:hover .ls-rack-photo img{transform:scale(1.04)}
+.ls-rack-offer{position:absolute;top:6%;left:4%;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:#C9A227;color:#22201E}
+.ls-rack-price{margin-top:2px;text-align:center;font-weight:900;font-size:clamp(12px,3.4vw,16px);color:#9a7a12;white-space:nowrap}
+.ls-rack-nav{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:6px}
+.ls-rack-btn{width:44px;height:44px;border-radius:50%;background:#2A2724;color:#F5F3F0;font-size:24px;line-height:1;border:1px solid #3A3632}
 .ls-rack-btn:hover{border-color:#C9A227}
-@media (prefers-reduced-motion:reduce){.ls-rack-scroll{scroll-behavior:auto}}
 </style>
 </body>
 </html>
