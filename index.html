@@ -119,7 +119,17 @@ body{margin:0;background:#22201E;}
 }
 </style>
 <style>
-.men-section-landing { background: #f7f5f0; }
+.men-section-landing, .catalog-light { background: #F5F1EA; }
+.catalog-light > header { background: rgba(245,241,234,.96); border-color: #ded5c8; }
+.catalog-light > header button { color: #39332b; background: #eee7dc; --tw-ring-color: #d8cebf; }
+.catalog-light > header button:hover, .catalog-light > header .font-display { color: #27231e; }
+.catalog-light > header .men-landing-cart > span { color: white; background: #775719; }
+.catalog-light .catalog-search, .catalog-light .catalog-filter select, .catalog-light .catalog-tabs button, .catalog-light .catalog-more { background: #fffcf7; color: #39332b; --tw-ring-color: #d8cebf; }
+.catalog-light .catalog-search input { color: #27231e; }
+.catalog-light .catalog-search input::placeholder { color: #71675c; }
+.catalog-light .catalog-filter label, .catalog-light .catalog-filter button, .catalog-light .catalog-filter [role="status"], .catalog-light .catalog-empty { color: #51483d; }
+.catalog-light .catalog-tabs button[class*="bg-[#F5F3F0]"], .catalog-light .catalog-more { background: #39332b; color: #fffaf2; }
+
 .men-section-landing > header { background: rgba(255, 253, 249, .96); border-color: #e2dbd0; }
 .men-section-landing > header button { color: #39332b; background: #f0ebe2; --tw-ring-color: #ddd5c8; }
 .men-section-landing > header button:hover, .men-section-landing > header .font-display { color: #27231e; }
@@ -1442,7 +1452,7 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
         setShowCart(false);
         setSuccessOrder({ ...(placedOrder || order), delivery: form.delivery });
     };
-    return (React.createElement("div", { className: showMenSections ? "min-h-screen men-section-landing" : "min-h-screen bg-[#22201E]" },
+    return (React.createElement("div", { className: showMenSections ? "min-h-screen men-section-landing" : "min-h-screen catalog-light" },
         React.createElement("header", { className: "sticky top-0 z-30 bg-[#22201E]/90 backdrop-blur border-b border-[#3A3632]" },
             React.createElement("div", { className: "max-w-5xl mx-auto px-4 py-3 flex items-center justify-between" },
                 React.createElement("div", { className: "flex items-center gap-3" },
@@ -1491,11 +1501,11 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
                             backgroundPosition: name === "صيفي" ? "center, center 28%" : undefined }
                     }, t(name))))
             : React.createElement("div", { className: "max-w-5xl mx-auto px-4 py-6 space-y-4" },
-            React.createElement("div", { className: "flex items-center gap-2 bg-[#2A2724] rounded-xl px-3 py-2.5 ring-1 ring-[#3A3632]" },
+            React.createElement("div", { className: "catalog-search flex items-center gap-2 bg-[#2A2724] rounded-xl px-3 py-2.5 ring-1 ring-[#3A3632]" },
                 React.createElement(Search, { size: 18, className: "text-[#8A847B]" }),
                 React.createElement("input", { value: search, onChange: e => setSearch(e.target.value), placeholder: t("\u0627\u0628\u062D\u062B \u0639\u0646 \u0645\u0646\u062A\u062C..."), className: "bg-transparent outline-none text-[#F5F3F0] placeholder-[#7A746C] flex-1 font-body" })),
-            gender !== "رجال" && React.createElement("div", { className: "flex gap-2 overflow-x-auto pb-1" }, ["الكل", ...filters.map(f => f.label)].map(c => (React.createElement("button", { key: c, onClick: () => { setCategory(c); setSelectedSize(""); }, className: `whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-bold font-body ${category === c ? "bg-[#F5F3F0] text-[#22201E]" : "bg-[#2A2724] text-[#A8A29A] ring-1 ring-[#3A3632]"}` }, t(c))))),
-            category !== "أحذية وإكسسوارات" && React.createElement("div", { className: "flex flex-wrap items-center gap-3 font-body" },
+            gender !== "رجال" && React.createElement("div", { className: "catalog-tabs flex gap-2 overflow-x-auto pb-1" }, ["الكل", ...filters.map(f => f.label)].map(c => (React.createElement("button", { key: c, onClick: () => { setCategory(c); setSelectedSize(""); }, className: `whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-bold font-body ${category === c ? "bg-[#F5F3F0] text-[#22201E]" : "bg-[#2A2724] text-[#A8A29A] ring-1 ring-[#3A3632]"}` }, t(c))))),
+            category !== "أحذية وإكسسوارات" && React.createElement("div", { className: "catalog-filter flex flex-wrap items-center gap-3 font-body" },
                 React.createElement("label", { htmlFor: "catalog-size-filter", className: "text-sm font-bold text-[#F5F3F0]" }, t("فلترة حسب المقاس")),
                 React.createElement("select", { id: "catalog-size-filter", ref: sizeFilterRef, value: selectedSize, onChange: e => setSelectedSize(e.target.value), disabled: !stockReady || !sizeOptions.length, className: "min-h-11 rounded-xl bg-[#2A2724] px-3 text-[#F5F3F0] ring-1 ring-[#3A3632] focus-visible:ring-[#C9A227] disabled:opacity-50" },
                     React.createElement("option", { value: "" }, shopBySize ? t("اختر مقاسك") : t("كل المقاسات")),
@@ -1505,8 +1515,8 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
                 selectedSize && stockReady && React.createElement("span", { role: "status", className: "text-sm text-[#A8A29A]" }, isEnglish ? `${filtered.length.toLocaleString("en-OM")} results` : `${filtered.length.toLocaleString("ar-OM")} نتيجة`)),
             React.createElement("div", { className: "grid grid-cols-2 md:grid-cols-3 gap-4 pt-2" },
                 filtered.slice(0, visibleCount).map(p => React.createElement(ProductCard, { key: p.id, product: p, onOpen: setOpenProduct })),
-                visibleCount < filtered.length && React.createElement("button", { ref: moreRef, type: "button", onClick: () => setVisibleCount(count => count + 24), className: "col-span-full mx-auto rounded-xl px-6 py-3 bg-[#2A2724] text-[#F5F3F0] font-body" }, isEnglish ? "Load more" : "عرض المزيد"),
-                stockReady && filtered.length === 0 && React.createElement("p", { className: "col-span-full text-center text-[#8A847B] py-12" }, selectedSize ? (isEnglish ? `No products in stock in size ${selectedSize}` : `ما فيه منتجات متوفرة بمقاس ${selectedSize} ضمن النتائج`) : shopBySize ? t("اختر مقاسك عشان تشوف المتوفر") : (category !== "الكل" && !search.trim() && (SECTIONS[gender] || []).some(sc => sc.name === category)) ? t("قريبًا — نجهّز منتجات هذا القسم") : t("\u0645\u0627 \u0641\u064A\u0647 \u0645\u0646\u062A\u062C\u0627\u062A \u0645\u0637\u0627\u0628\u0642\u0629")))),
+                visibleCount < filtered.length && React.createElement("button", { ref: moreRef, type: "button", onClick: () => setVisibleCount(count => count + 24), className: "catalog-more col-span-full mx-auto rounded-xl px-6 py-3 bg-[#2A2724] text-[#F5F3F0] font-body" }, isEnglish ? "Load more" : "عرض المزيد"),
+                stockReady && filtered.length === 0 && React.createElement("p", { className: "catalog-empty col-span-full text-center text-[#8A847B] py-12" }, selectedSize ? (isEnglish ? `No products in stock in size ${selectedSize}` : `ما فيه منتجات متوفرة بمقاس ${selectedSize} ضمن النتائج`) : shopBySize ? t("اختر مقاسك عشان تشوف المتوفر") : (category !== "الكل" && !search.trim() && (SECTIONS[gender] || []).some(sc => sc.name === category)) ? t("قريبًا — نجهّز منتجات هذا القسم") : t("\u0645\u0627 \u0641\u064A\u0647 \u0645\u0646\u062A\u062C\u0627\u062A \u0645\u0637\u0627\u0628\u0642\u0629")))),
         openProduct && React.createElement(ProductModal, { product: products.find(p=>p.id===openProduct.id) || openProduct, cart: cart, preferredSize: selectedSize, onClose: () => setOpenProduct(null), onAddToCart: addToCart }),
         showCart && React.createElement(CartModal, { cart: cart, products: products, onClose: () => setShowCart(false), onUpdateQty: updateQty, onRemove: removeItem, onCheckout: () => { setShowCart(false); setShowCheckout(true); } }),
         showCheckout && React.createElement(CheckoutModal, { cart: cart, onClose: () => setShowCheckout(false), onSubmit: submitOrder }),
