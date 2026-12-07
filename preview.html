@@ -996,10 +996,8 @@ function ProductRack({ products, total, onOpen, onMore }) {
                             React.createElement("div", { className: "ls-rack-price font-display" },
                                 p.price > 0 ? formatPrice(p.price) : t("\u0627\u0644\u0633\u0639\u0631 \u063A\u064A\u0631 \u0645\u062D\u062F\u062F")))));
             })),
-        React.createElement("div", { className: "ls-rack-nav font-body" },
-            React.createElement("button", { type: "button", onClick: () => go(-1), "aria-label": t("السابق"), className: "ls-rack-btn" }, isEnglish ? "‹" : "›"),
-            React.createElement("span", { className: "text-sm text-[#A8A29A]", "aria-live": "polite" }, total.toLocaleString(isEnglish ? "en-OM" : "ar-OM") + (isEnglish ? " items — swipe to browse" : " قطعة — اسحب للتصفّح")),
-            React.createElement("button", { type: "button", onClick: () => go(1), "aria-label": t("التالي"), className: "ls-rack-btn" }, isEnglish ? "›" : "‹")));
+        React.createElement("button", { type: "button", onClick: () => go(-1), "aria-label": t("السابق"), className: "ls-rack-btn ls-rack-prev" }, isEnglish ? "‹" : "›"),
+        React.createElement("button", { type: "button", onClick: () => go(1), "aria-label": t("التالي"), className: "ls-rack-btn ls-rack-next" }, isEnglish ? "›" : "‹"));
 }
 /* ============ مودال تفاصيل المنتج + إضافة للسلة ============ */
 function ProductModal({ product, cart, preferredSize, onClose, onAddToCart }) {
@@ -1569,20 +1567,20 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
                 className: sectionCover ? "absolute inset-0 bg-cover bg-center" : "absolute inset-0 bg-gradient-to-l from-[#2C332C] via-[#22201E] to-[#22201E]",
                 style: sectionCover ? { backgroundImage: `linear-gradient(rgba(245, 241, 234, .85), rgba(245, 241, 234, .94)), url("${sectionCover}")` } : undefined
             }),
-            React.createElement("div", { className: "relative max-w-5xl mx-auto px-4 py-14 text-center" },
-                React.createElement("p", { className: "font-body text-[#C9A227] text-sm tracking-widest mb-2" }, t(GENDER_TAGLINE[gender] || "")),
-                React.createElement("h1", { className: "font-display font-black text-4xl md:text-6xl text-[#F5F3F0] leading-tight" }, team ? teamLabel(team,isEnglish) : t(shopBySize ? SIZE_SHOP : gender === "رجال" ? (category || gender) : STORE_TAGLINE)),
-                React.createElement("div", { className: "font-body text-sm text-[#A8A29A] mt-4 flex flex-wrap gap-x-5 gap-y-1 justify-center" },
+            React.createElement("div", { className: "relative max-w-5xl mx-auto px-4 py-4 md:py-5 text-center" },
+                React.createElement("p", { className: "font-body text-[#C9A227] text-xs tracking-widest mb-1" }, t(GENDER_TAGLINE[gender] || "")),
+                React.createElement("h1", { className: "font-display font-black text-2xl md:text-3xl text-[#F5F3F0] leading-tight" }, team ? teamLabel(team,isEnglish) : t(shopBySize ? SIZE_SHOP : gender === "رجال" ? (category || gender) : STORE_TAGLINE)),
+                React.createElement("div", { className: "font-body text-xs text-[#A8A29A] mt-1 flex flex-wrap gap-x-5 gap-y-1 justify-center" },
                     React.createElement("a", { href: "https://wa.me/" + STORE_WHATSAPP, target: "_blank", rel: "noreferrer", className: "hover:text-[#F5F3F0]" }, t("\u0648\u0627\u062A\u0633\u0627\u0628: "), React.createElement("span", { dir: "ltr", style: { unicodeBidi: "isolate" } }, "+968 7711 6435"))
                 ),
-                React.createElement("p", { className: "font-body text-[#A8A29A] mt-3" }, t("\u0643\u0644 \u0642\u0637\u0639\u0629 \u0628\u0645\u0642\u0627\u0633\u0627\u062A \u0648\u0623\u0644\u0648\u0627\u0646 \u0645\u062A\u0639\u062F\u062F\u0629\u060C \u0648\u0627\u0644\u0645\u062E\u0632\u0648\u0646 \u0645\u062D\u062F\u062B \u0644\u062D\u0638\u0629 \u0628\u0644\u062D\u0638\u0629")),
+                React.createElement("p", { className: "font-body text-xs text-[#A8A29A] mt-0.5" }, t("\u0643\u0644 \u0642\u0637\u0639\u0629 \u0628\u0645\u0642\u0627\u0633\u0627\u062A \u0648\u0623\u0644\u0648\u0627\u0646 \u0645\u062A\u0639\u062F\u062F\u0629\u060C \u0648\u0627\u0644\u0645\u062E\u0632\u0648\u0646 \u0645\u062D\u062F\u062B \u0644\u062D\u0638\u0629 \u0628\u0644\u062D\u0638\u0629")),
                 showSizeShortcut && React.createElement("button", {
                     type: "button",
                     onClick: () => {
                         if (showMenSections) chooseMenSection("الكل");
                         setOpenSizeFilter(true);
                     },
-                    className: "mt-5 min-h-11 rounded-xl bg-[#F1C64A] px-6 py-3 font-body font-bold text-[#22201E] hover:bg-[#FFDA6B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#F1C64A]"
+                    className: "ls-size-cta mt-3 min-h-12 rounded-full bg-[#F1C64A] px-8 py-3 font-body font-black text-base text-[#22201E] hover:bg-[#FFDA6B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#F1C64A]"
                 }, t(SIZE_SHOP)))),
         showMenSections
             ? React.createElement("div", { className: "max-w-5xl mx-auto grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 px-4 py-6" },
@@ -1610,7 +1608,13 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
                 selectedSize && React.createElement("button", { type: "button", onClick: () => setSelectedSize(""), className: "min-h-11 px-2 text-sm text-[#E7E3DE] underline" }, t("إلغاء الفلتر")),
                 selectedSize && stockReady && React.createElement("span", { role: "status", className: "text-sm text-[#A8A29A]" }, isEnglish ? `${filtered.length.toLocaleString("en-OM")} results` : `${filtered.length.toLocaleString("ar-OM")} نتيجة`)),
             React.createElement("div", { className: "pt-2" },
-                filtered.length > 0 && React.createElement(ProductRack, { key: [gender, category, search, selectedSize].join("|"), products: filtered.slice(0, visibleCount), total: filtered.length, onOpen: setOpenProduct, onMore: () => setVisibleCount(count => count + 24) }),
+                filtered.length > 0 && React.createElement("div", { key: [gender, category, search, selectedSize].join("|"), className: "ls-racks" },
+                    [0, 1].map(row => {
+                        const shown = filtered.slice(0, visibleCount).filter((_, i) => i % 2 === row);
+                        const rowTotal = row === 0 ? Math.ceil(filtered.length / 2) : Math.floor(filtered.length / 2);
+                        return shown.length > 0 && React.createElement(ProductRack, { key: row, products: shown, total: rowTotal, onOpen: setOpenProduct, onMore: () => setVisibleCount(count => count + 24) });
+                    }),
+                    React.createElement("p", { className: "ls-racks-count font-body" }, isEnglish ? `${filtered.length.toLocaleString("en-OM")} items — swipe to browse` : `${filtered.length.toLocaleString("ar-OM")} قطعة — اسحب للتصفّح`)),
                 stockReady && filtered.length === 0 && React.createElement("p", { className: "catalog-empty col-span-full text-center text-[#8A847B] py-12" }, selectedSize ? (isEnglish ? `No products in stock in size ${selectedSize}` : `ما فيه منتجات متوفرة بمقاس ${selectedSize} ضمن النتائج`) : shopBySize ? t("اختر مقاسك عشان تشوف المتوفر") : (category !== "الكل" && !search.trim() && (SECTIONS[gender] || []).some(sc => sc.name === category)) ? t("قريبًا — نجهّز منتجات هذا القسم") : t("\u0645\u0627 \u0641\u064A\u0647 \u0645\u0646\u062A\u062C\u0627\u062A \u0645\u0637\u0627\u0628\u0642\u0629")))),
         openProduct && React.createElement(ProductModal, { product: products.find(p=>p.id===openProduct.id) || openProduct, cart: cart, preferredSize: selectedSize, onClose: () => setOpenProduct(null), onAddToCart: addToCart }),
         showCart && React.createElement(CartModal, { cart: cart, products: products, onClose: () => setShowCart(false), onUpdateQty: updateQty, onRemove: removeItem, onCheckout: () => { setShowCart(false); setShowCheckout(true); } }),
@@ -2352,28 +2356,31 @@ function App() {
 ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App, null));
 </script>
 <style id="ls-rack-css">
-/* رفّ الملابس: علّاقة وحدة تتمرّر يمين ويسار، 5 قطع أو أكثر في كل شاشة */
+/* رفّين ملابس: كل رف علّاقة وحدة فيها 3 قمصان كبيرة وتتمرّر يمين ويسار */
+.ls-racks{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}.ls-racks>*{min-width:0}
+.ls-racks-count{text-align:center;font-size:13px;color:#8A847B;margin:2px 0 0}
 .ls-rack{position:relative;padding-top:16px}
 .ls-rack-rail{position:absolute;top:16px;left:0;right:0;height:9px;border-radius:5px;background:linear-gradient(#f3e6b8,#C9A227 45%,#6e5812);box-shadow:0 8px 12px -6px rgba(0,0,0,.45)}
 .ls-rack-rail::before,.ls-rack-rail::after{content:"";position:absolute;top:-14px;width:7px;height:20px;border-radius:3px;background:linear-gradient(90deg,#6e5812,#e4d18f,#6e5812)}
-.ls-rack-rail::before{right:4%}.ls-rack-rail::after{left:4%}
-.ls-rack-scroll{display:flex;overflow-x:auto;overflow-y:hidden;padding:0 6px 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scroll-snap-type:x proximity}
+.ls-rack-rail::before{right:3%}.ls-rack-rail::after{left:3%}
+.ls-rack-scroll{display:flex;overflow-x:auto;overflow-y:hidden;padding:0 4px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scroll-snap-type:x proximity}
 .ls-rack-scroll::-webkit-scrollbar{display:none}
-.ls-rack-item{flex:0 0 calc(100% / 5.3);max-width:190px;scroll-snap-align:center;position:relative}
-@media (min-width:640px){.ls-rack-item{flex-basis:calc(100% / 6.3)}}
-@media (max-width:639px){.ls-rack{margin-inline:-16px}.ls-rack-scroll{padding-inline:2px}}
+.ls-rack-item{flex:0 0 calc(100% / 3.15);scroll-snap-align:start;position:relative}
 .ls-rack-swing{transform-origin:50% 3px;will-change:transform;mix-blend-mode:multiply}
-.ls-rack-hook{display:block;width:44%;margin:0 auto -2px;overflow:visible}
-.ls-rack-card{display:block;width:100%;background:none;border:0;padding:0;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
+.ls-rack-hook{display:block;width:30%;margin:0 auto -2px;overflow:visible}
+.ls-rack-card{display:block;width:100%;background:none;border:0;padding:0 4px;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
 .ls-rack-card:focus-visible .ls-rack-photo{outline:2px solid #C9A227;outline-offset:2px;border-radius:12px}
-.ls-rack-photo{position:relative;aspect-ratio:3/4;display:flex;align-items:center;justify-content:center}
-.ls-rack-photo img{-webkit-mask-image:radial-gradient(ellipse 58% 56% at 50% 52%,#000 62%,transparent 100%);mask-image:radial-gradient(ellipse 58% 56% at 50% 52%,#000 62%,transparent 100%);filter:drop-shadow(0 10px 8px rgba(0,0,0,.12));transition:transform .25s}
+.ls-rack-photo{position:relative;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center}
+@media (max-width:639px){.ls-racks{margin-inline:-16px}.ls-rack-photo{aspect-ratio:4/5}}
+.ls-rack-photo img{-webkit-mask-image:radial-gradient(ellipse 60% 58% at 50% 52%,#000 64%,transparent 100%);mask-image:radial-gradient(ellipse 60% 58% at 50% 52%,#000 64%,transparent 100%);transition:transform .25s}
 .ls-rack-card:hover .ls-rack-photo img{transform:scale(1.04)}
-.ls-rack-offer{position:absolute;top:6%;left:4%;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:#C9A227;color:#22201E}
-.ls-rack-price{margin-top:2px;text-align:center;font-weight:900;font-size:clamp(12px,3.4vw,16px);color:#9a7a12;white-space:nowrap}
-.ls-rack-nav{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:6px}
-.ls-rack-btn{width:44px;height:44px;border-radius:50%;background:#2A2724;color:#F5F3F0;font-size:24px;line-height:1;border:1px solid #3A3632}
+.ls-rack-offer{position:absolute;top:6%;left:6%;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#C9A227;color:#22201E}
+.ls-rack-price{margin-top:0;text-align:center;font-weight:900;font-size:clamp(14px,3.8vw,19px);color:#9a7a12;white-space:nowrap}
+.ls-rack-btn{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;background:rgba(42,39,36,.85);color:#F5F3F0;font-size:22px;line-height:1;border:1px solid #3A3632;z-index:5;display:grid;place-items:center}
 .ls-rack-btn:hover{border-color:#C9A227}
+.ls-rack-prev{inset-inline-start:2px}.ls-rack-next{inset-inline-end:2px}
+@media (hover:none){.ls-rack-btn{width:32px;height:32px;font-size:18px;opacity:.8}}
+.ls-size-cta{box-shadow:0 8px 20px -8px rgba(201,162,39,.8)}
 </style>
 </body>
 </html>
