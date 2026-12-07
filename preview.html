@@ -898,7 +898,7 @@ function ProductCard({ product, onOpen }) {
     const stock = totalStock(product);
     return (React.createElement("button", { onClick: () => onOpen(product), className: "group text-start bg-[#2A2724] rounded-2xl overflow-hidden ring-1 ring-[#3A3632] hover:ring-[#5A544C] transition-all" },
         React.createElement("div", { className: `relative h-56 sm:h-64 ${colors.bg} flex items-center justify-center overflow-hidden` },
-            React.createElement(CatalogImage, { product, className: "w-full h-full object-contain p-2 flex items-center justify-center transition-transform duration-500 group-hover:scale-105 ls-hang",
+            React.createElement(CatalogImage, { product, className: "w-full h-full object-contain p-2 flex items-center justify-center transition-transform duration-500 group-hover:scale-105",
                 placeholder: React.createElement("span", { className: "font-display font-black text-[#F5F3F0]/10 text-8xl select-none" }, product.name.slice(0, 2)) }),
             product.onOffer && React.createElement("span", { className: "absolute top-3 left-3 text-[11px] font-body font-bold px-2 py-1 rounded-full bg-[#C9A227] text-[#22201E]" }, product.oldPrice > product.price ? t("عرض −") + Math.round((1 - product.price / product.oldPrice) * 100) + "%" : t("عرض")),
             React.createElement("span", { className: "absolute top-3 right-3 text-[11px] font-body px-2 py-1 rounded-full bg-[#1A1815]/70 text-[#E7E3DE]" }, t(displayCategory(product.category)))),
@@ -909,6 +909,103 @@ function ProductCard({ product, onOpen }) {
                     ? React.createElement("span", { className: "font-display font-black text-[#C9A227] text-lg" }, formatPrice(product.price), product.onOffer && product.oldPrice > product.price && React.createElement("span", { className: "mr-2 text-sm text-[#8A847B] line-through font-body" }, formatPrice(product.oldPrice)))
                     : React.createElement("span", { className: "font-body text-xs text-[#F0A0A0] bg-[#3A1D1D] px-2 py-0.5 rounded-full" }, t("\u0627\u0644\u0633\u0639\u0631 \u063A\u064A\u0631 \u0645\u062D\u062F\u062F")),
                 React.createElement(StockBadge, { stock: stock })))));
+}
+/* ============ رفّ الملابس: كل منتجات التصنيف معلّقة على علّاقة وحدة، تتمرّر يمين ويسار ============ */
+const RACK_HOOK = React.createElement("svg", { className: "ls-rack-hook", viewBox: "0 0 200 54", "aria-hidden": "true" },
+    React.createElement("path", { d: "M100 0 v6 q12 0 12 12 q0 10 -12 13 v8", fill: "none", stroke: "#A8A29A", strokeWidth: 5, strokeLinecap: "round" }),
+    React.createElement("path", { d: "M20 52 L100 34 L180 52", fill: "none", stroke: "#C9A227", strokeWidth: 7, strokeLinecap: "round", strokeLinejoin: "round" }));
+function ProductRack({ products, total, onOpen, onMore }) {
+    const { t, isEnglish, formatPrice } = React.useContext(StoreLanguage);
+    const scroller = useRef(null);
+    const [active, setActive] = useState(0);
+    const moreAsked = useRef(0);
+    useEffect(() => { moreAsked.current = 0; }, [products.length]);
+    const items = () => scroller.current ? Array.from(scroller.current.querySelectorAll(".ls-rack-item")) : [];
+    const go = (step) => {
+        const list = items(); const next = list[Math.max(0, Math.min(list.length - 1, active + step))];
+        if (next) next.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    };
+    useEffect(() => {
+        const sc = scroller.current; if (!sc) return;
+        const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const state = new WeakMap();
+        const get = el => { let s = state.get(el); if (!s) { s = { a: (Math.random() - .5) * 6, v: 0, ph: Math.random() * 6.28 }; state.set(el, s); } return s; };
+        let lastScroll = sc.scrollLeft, lastX = null, raf = 0, last = performance.now(), cur = -1;
+        const onScroll = () => {
+            const d = sc.scrollLeft - lastScroll; lastScroll = sc.scrollLeft;
+            if (!reduce) items().forEach(el => { get(el).v += Math.max(-1.4, Math.min(1.4, -d * .025)); });
+        };
+        const onMove = e => {
+            if (lastX !== null && !reduce) {
+                const el = e.target.closest && e.target.closest(".ls-rack-item");
+                if (el) {
+                    const r = el.getBoundingClientRect(), lever = Math.max(.2, (e.clientY - r.top) / r.height);
+                    get(el).v += Math.max(-1.2, Math.min(1.2, -(e.clientX - lastX) * .04 * lever));
+                }
+            }
+            lastX = e.clientX;
+        };
+        const onLeave = () => { lastX = null; };
+        const tick = (time) => {
+            const dt = Math.min(32, time - last) / 16.67; last = time;
+            const sr = sc.getBoundingClientRect(), mid = sr.left + sr.width / 2;
+            let best = 0, bestD = 1e9;
+            items().forEach((el, i) => {
+                const r = el.getBoundingClientRect();
+                if (r.right < sr.left - 200 || r.left > sr.right + 200) return;
+                const c = r.left + r.width / 2, dist = Math.abs(c - mid) / r.width;
+                if (Math.abs(c - mid) < bestD) { bestD = Math.abs(c - mid); best = i; }
+                const s = get(el);
+                if (!reduce) {
+                    s.v += (-.05 * s.a - .07 * s.v + Math.sin(time / 1700 + s.ph) * .05) * dt; s.a += s.v * dt;
+                    s.a = Math.max(-14, Math.min(14, s.a));
+                }
+                const k = Math.min(dist, 2);
+                const sw = el.firstElementChild;
+                sw.style.transform = "rotate(" + (reduce ? 0 : s.a).toFixed(2) + "deg) scale(" + (1 - k * .13).toFixed(3) + ")";
+                sw.style.opacity = (1 - k * .28).toFixed(2);
+            });
+            if (best !== cur) { cur = best; setActive(best); }
+            const list = items();
+            if (list.length && best >= list.length - 4 && list.length < total && moreAsked.current !== list.length) { moreAsked.current = list.length; onMore(); }
+            raf = requestAnimationFrame(tick);
+        };
+        sc.addEventListener("scroll", onScroll, { passive: true });
+        sc.addEventListener("pointermove", onMove, { passive: true });
+        sc.addEventListener("pointerleave", onLeave);
+        raf = requestAnimationFrame(tick);
+        return () => { cancelAnimationFrame(raf); sc.removeEventListener("scroll", onScroll); sc.removeEventListener("pointermove", onMove); sc.removeEventListener("pointerleave", onLeave); };
+    }, [total]);
+    const onKey = e => {
+        if (e.key === "ArrowLeft") { e.preventDefault(); go(isEnglish ? -1 : 1); }
+        if (e.key === "ArrowRight") { e.preventDefault(); go(isEnglish ? 1 : -1); }
+    };
+    return React.createElement("div", { className: "ls-rack", onKeyDown: onKey },
+        React.createElement("div", { className: "ls-rack-rail", "aria-hidden": "true" }),
+        React.createElement("div", { ref: scroller, className: "ls-rack-scroll", role: "list", "aria-label": t("المنتجات") },
+            products.map(p => {
+                const colors = CATEGORY_COLOR[p.category] || CATEGORY_COLOR["ملابس رياضية"];
+                const stock = totalStock(p);
+                return React.createElement("div", { key: p.id, className: "ls-rack-item", role: "listitem" },
+                    React.createElement("div", { className: "ls-rack-swing" },
+                        RACK_HOOK,
+                        React.createElement("button", { type: "button", onClick: () => onOpen(p), className: "ls-rack-card text-start", "aria-label": p.name },
+                            React.createElement("div", { className: `ls-rack-photo ${colors.bg}` },
+                                React.createElement(CatalogImage, { product: p, className: "w-full h-full object-contain p-2 flex items-center justify-center",
+                                    placeholder: React.createElement("span", { className: "font-display font-black text-[#F5F3F0]/10 text-7xl select-none" }, p.name.slice(0, 2)) }),
+                                p.onOffer && React.createElement("span", { className: "absolute top-2 left-2 text-[11px] font-body font-bold px-2 py-1 rounded-full bg-[#C9A227] text-[#22201E]" }, p.oldPrice > p.price ? t("عرض −") + Math.round((1 - p.price / p.oldPrice) * 100) + "%" : t("عرض"))),
+                            React.createElement("div", { className: "p-3 space-y-1.5" },
+                                React.createElement("h3", { className: "font-display font-bold text-[#F5F3F0] leading-snug text-sm sm:text-base" }, p.name),
+                                React.createElement("div", { className: "flex items-center justify-between gap-2" },
+                                    p.price > 0
+                                        ? React.createElement("span", { className: "font-display font-black text-[#C9A227]" }, formatPrice(p.price))
+                                        : React.createElement("span", { className: "font-body text-xs text-[#F0A0A0]" }, t("السعر غير محدد")),
+                                    React.createElement(StockBadge, { stock: stock }))))));
+            })),
+        React.createElement("div", { className: "ls-rack-nav font-body" },
+            React.createElement("button", { type: "button", onClick: () => go(-1), "aria-label": t("السابق"), className: "ls-rack-btn" }, isEnglish ? "‹" : "›"),
+            React.createElement("span", { className: "text-sm text-[#A8A29A]", "aria-live": "polite" }, (active + 1).toLocaleString(isEnglish ? "en-OM" : "ar-OM") + " / " + total.toLocaleString(isEnglish ? "en-OM" : "ar-OM")),
+            React.createElement("button", { type: "button", onClick: () => go(1), "aria-label": t("التالي"), className: "ls-rack-btn" }, isEnglish ? "›" : "‹")));
 }
 /* ============ مودال تفاصيل المنتج + إضافة للسلة ============ */
 function ProductModal({ product, cart, preferredSize, onClose, onAddToCart }) {
@@ -938,7 +1035,7 @@ function ProductModal({ product, cart, preferredSize, onClose, onAddToCart }) {
                 React.createElement("button", { onClick: onClose, className: "text-[#A8A29A] hover:text-[#F5F3F0]" },
                     React.createElement(X, { size: 20 }))),
             React.createElement("div", { className: "p-4 space-y-4" },
-                React.createElement(CatalogImage, { key: product.id, product, eager: true, full: true, className: "w-full h-[22rem] sm:h-[26rem] object-contain rounded-xl bg-[#332F2B] p-3 ls-hang ls-hang-big" }),
+                React.createElement(CatalogImage, { key: product.id, product, eager: true, full: true, className: "w-full h-[22rem] sm:h-[26rem] object-contain rounded-xl bg-[#332F2B] p-3" }),
                 React.createElement("div", { className: "flex items-center justify-between" },
                     React.createElement("span", { className: "text-[#A8A29A] text-sm" }, t(displayCategory(product.category))),
                     product.price > 0
@@ -1518,9 +1615,8 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
                         React.createElement("option", { key: size, value: size }, size))),
                 selectedSize && React.createElement("button", { type: "button", onClick: () => setSelectedSize(""), className: "min-h-11 px-2 text-sm text-[#E7E3DE] underline" }, t("إلغاء الفلتر")),
                 selectedSize && stockReady && React.createElement("span", { role: "status", className: "text-sm text-[#A8A29A]" }, isEnglish ? `${filtered.length.toLocaleString("en-OM")} results` : `${filtered.length.toLocaleString("ar-OM")} نتيجة`)),
-            React.createElement("div", { className: "grid grid-cols-2 md:grid-cols-3 gap-4 pt-2" },
-                filtered.slice(0, visibleCount).map(p => React.createElement(ProductCard, { key: p.id, product: p, onOpen: setOpenProduct })),
-                visibleCount < filtered.length && React.createElement("button", { ref: moreRef, type: "button", onClick: () => setVisibleCount(count => count + 24), className: "catalog-more col-span-full mx-auto rounded-xl px-6 py-3 bg-[#2A2724] text-[#F5F3F0] font-body" }, isEnglish ? "Load more" : "عرض المزيد"),
+            React.createElement("div", { className: "pt-2" },
+                filtered.length > 0 && React.createElement(ProductRack, { key: [gender, category, search, selectedSize].join("|"), products: filtered.slice(0, visibleCount), total: filtered.length, onOpen: setOpenProduct, onMore: () => setVisibleCount(count => count + 24) }),
                 stockReady && filtered.length === 0 && React.createElement("p", { className: "catalog-empty col-span-full text-center text-[#8A847B] py-12" }, selectedSize ? (isEnglish ? `No products in stock in size ${selectedSize}` : `ما فيه منتجات متوفرة بمقاس ${selectedSize} ضمن النتائج`) : shopBySize ? t("اختر مقاسك عشان تشوف المتوفر") : (category !== "الكل" && !search.trim() && (SECTIONS[gender] || []).some(sc => sc.name === category)) ? t("قريبًا — نجهّز منتجات هذا القسم") : t("\u0645\u0627 \u0641\u064A\u0647 \u0645\u0646\u062A\u062C\u0627\u062A \u0645\u0637\u0627\u0628\u0642\u0629")))),
         openProduct && React.createElement(ProductModal, { product: products.find(p=>p.id===openProduct.id) || openProduct, cart: cart, preferredSize: selectedSize, onClose: () => setOpenProduct(null), onAddToCart: addToCart }),
         showCart && React.createElement(CartModal, { cart: cart, products: products, onClose: () => setShowCart(false), onUpdateQty: updateQty, onRemove: removeItem, onCheckout: () => { setShowCart(false); setShowCheckout(true); } }),
@@ -2261,122 +2357,24 @@ function App() {
 }
 ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App, null));
 </script>
-<!-- ===== الملابس الحيّة: القميص يتمرجح من العلّاقة داخل صورته، والصورة والبطاقة ثابتتين. بدون أي تغيير في التصميم أو التصنيفات ===== -->
-<style id="ls-live-css">
-.ls-hang{position:relative}
-.ls-hang canvas.ls-cv{position:absolute;pointer-events:none}
+<style id="ls-rack-css">
+/* رفّ الملابس: علّاقة وحدة تتمرّر يمين ويسار */
+.ls-rack{position:relative;padding-top:18px}
+.ls-rack-rail{position:absolute;top:18px;left:0;right:0;height:10px;border-radius:5px;background:linear-gradient(#f3e6b8,#C9A227 45%,#6e5812);box-shadow:0 8px 12px -6px rgba(0,0,0,.6);z-index:2}
+.ls-rack-rail::before,.ls-rack-rail::after{content:"";position:absolute;top:-16px;width:8px;height:22px;border-radius:3px;background:linear-gradient(90deg,#6e5812,#e4d18f,#6e5812)}
+.ls-rack-rail::before{right:6%}.ls-rack-rail::after{left:6%}
+.ls-rack-scroll{display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding:0 calc(50% - min(31vw,120px)) 22px;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.ls-rack-scroll::-webkit-scrollbar{display:none}
+.ls-rack-item{flex:0 0 min(62vw,240px);scroll-snap-align:center;position:relative;z-index:3}
+.ls-rack-swing{transform-origin:50% 4px;will-change:transform,opacity;transition:opacity .2s}
+.ls-rack-hook{display:block;width:46%;margin:0 auto -4px;overflow:visible}
+.ls-rack-card{display:block;width:100%;background:#2A2724;border-radius:16px;overflow:hidden;box-shadow:0 22px 26px -14px rgba(0,0,0,.7);outline:none;border:0;padding:0;cursor:pointer}
+.ls-rack-card:focus-visible{box-shadow:0 0 0 3px #C9A227}
+.ls-rack-photo{position:relative;height:clamp(220px,58vw,290px);overflow:hidden;display:flex;align-items:center;justify-content:center}
+.ls-rack-nav{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:4px}
+.ls-rack-btn{width:46px;height:46px;border-radius:50%;background:#2A2724;color:#F5F3F0;font-size:26px;line-height:1;border:1px solid #3A3632}
+.ls-rack-btn:hover{border-color:#C9A227}
+@media (prefers-reduced-motion:reduce){.ls-rack-scroll{scroll-behavior:auto}}
 </style>
-<script id="ls-live-js">
-(function () {
-    if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    var HOOK = 0.07;            // مكان العلّاقة من أعلى الصورة
-    var STRIPS = 30;            // عدد الشرائح لثني القميص
-    var DPR = Math.min(2, window.devicePixelRatio || 1);
-    var states = new Map(), visible = new Set(), queued = false;
-    var io = new IntersectionObserver(function (entries) {
-        entries.forEach(function (e) {
-            var st = states.get(e.target); if (!st) return;
-            if (e.isIntersecting) {
-                visible.add(st);
-                if (!st.seen) { st.seen = true; st.a = (Math.random() < .5 ? -1 : 1) * (st.big ? 2.5 : 3.5); }
-            } else visible.delete(st);
-        });
-    }, { rootMargin: "80px" });
-    function scan() {
-        queued = false;
-        document.querySelectorAll(".ls-hang").forEach(function (box) {
-            if (states.has(box)) return;
-            var st = { box: box, a: 0, v: 0, b: 0, bv: 0, ph: Math.random() * 6.28, big: box.classList.contains("ls-hang-big"), seen: false, key: "" };
-            states.set(box, st); io.observe(box);
-        });
-    }
-    new MutationObserver(function () { if (!queued) { queued = true; requestAnimationFrame(scan); } })
-        .observe(document.body, { childList: true, subtree: true });
-    scan();
-    var lx = null;
-    document.addEventListener("pointermove", function (e) {
-        if (lx !== null) {
-            var box = e.target.closest && e.target.closest(".ls-hang"), st = box && states.get(box);
-            if (st) {
-                var r = box.getBoundingClientRect(), lever = Math.max(.2, (e.clientY - r.top) / r.height);
-                st.v += Math.max(-.6, Math.min(.6, -(e.clientX - lx) * (st.big ? .008 : .016) * lever));
-            }
-        }
-        lx = e.clientX;
-    }, { passive: true });
-    document.addEventListener("pointerleave", function () { lx = null; });
-    var sy = window.scrollY;
-    window.addEventListener("scroll", function () {
-        var d = Math.max(-60, Math.min(60, window.scrollY - sy)); sy = window.scrollY;
-        visible.forEach(function (st) { if (!st.big) st.v += Math.abs(d) * .003 * Math.sin(st.ph * 7); });
-    }, { passive: true });
-
-    function drop(st) {
-        if (st.cv) st.cv.remove();
-        if (st.img) st.img.style.opacity = "";
-        st.cv = st.off = st.img = null; st.key = "";
-    }
-    function draw(st) {
-        var img = st.box.querySelector("img");
-        if (img !== st.img) { drop(st); st.img = img; }
-        if (!img || !img.complete || !img.naturalWidth) return;
-        var cw = img.clientWidth, ch = img.clientHeight; if (!cw || !ch) return;
-        var key = cw + "x" + ch + img.currentSrc;
-        if (key !== st.key) {
-            if (!st.cv) {
-                st.cv = document.createElement("canvas"); st.cv.className = "ls-cv"; st.cv.setAttribute("aria-hidden", "true");
-                st.off = document.createElement("canvas");
-                img.insertAdjacentElement("afterend", st.cv);
-            }
-            st.cv.style.left = img.offsetLeft + "px"; st.cv.style.top = img.offsetTop + "px";
-            st.cv.style.width = cw + "px"; st.cv.style.height = ch + "px";
-            st.cv.width = st.off.width = Math.round(cw * DPR); st.cv.height = st.off.height = Math.round(ch * DPR);
-            var nw = img.naturalWidth, nh = img.naturalHeight, fit = getComputedStyle(img).objectFit;
-            var s = fit === "cover" ? Math.max(cw / nw, ch / nh) : fit === "fill" ? 0 : Math.min(cw / nw, ch / nh);
-            st.g = s ? { s: s, dw: nw * s, dh: nh * s, ox: (cw - nw * s) / 2, oy: (ch - nh * s) / 2, nw: nw, nh: nh }
-                     : { s: 1, dw: cw, dh: ch, ox: 0, oy: 0, nw: nw, nh: nh, fill: true };
-            st.key = key; st.la = 99;
-        }
-        if (Math.abs(st.a - st.la) < .004 && Math.abs(st.b - st.lb) < .004) return;
-        st.la = st.a; st.lb = st.b;
-        var g = st.g, x = st.cv.getContext("2d"), o = st.off.getContext("2d");
-        var sx = g.fill ? g.nw / cw : 1 / g.s, sy2 = g.fill ? g.nh / ch : 1 / g.s;
-        x.setTransform(DPR, 0, 0, DPR, 0, 0); x.clearRect(0, 0, cw, ch);
-        x.drawImage(img, g.ox, g.oy, g.dw, g.dh);
-        o.setTransform(DPR, 0, 0, DPR, 0, 0); o.globalCompositeOperation = "source-over"; o.clearRect(0, 0, cw, ch);
-        var hy = g.oy + g.dh * HOOK, span = g.oy + g.dh - hy, h = span / STRIPS, rad = Math.PI / 180;
-        for (var i = 0; i < STRIPS; i++) {
-            var y0 = hy + i * h, t = (i + .5) / STRIPS, ang = (st.a * (1 - t) + st.b * t) * rad;
-            var dx = Math.tan(ang) * (y0 + h / 2 - hy);
-            o.drawImage(img, 0, (y0 - g.oy) * sy2, g.nw, (h + 1) * sy2, g.ox + dx, y0, g.dw, h + 1);
-        }
-        // نخلي أطراف الصورة ثابتة، والحركة في القميص فقط
-        o.globalCompositeOperation = "destination-in";
-        var gh = o.createLinearGradient(g.ox, 0, g.ox + g.dw, 0);
-        gh.addColorStop(0, "rgba(0,0,0,0)"); gh.addColorStop(.12, "rgba(0,0,0,0)"); gh.addColorStop(.24, "#000");
-        gh.addColorStop(.76, "#000"); gh.addColorStop(.88, "rgba(0,0,0,0)"); gh.addColorStop(1, "rgba(0,0,0,0)");
-        o.fillStyle = gh; o.fillRect(0, 0, cw, ch);
-        var gv = o.createLinearGradient(0, g.oy, 0, g.oy + g.dh);
-        gv.addColorStop(0, "#000"); gv.addColorStop(.9, "#000"); gv.addColorStop(.985, "rgba(0,0,0,0)"); gv.addColorStop(1, "rgba(0,0,0,0)");
-        o.fillStyle = gv; o.fillRect(0, 0, cw, ch);
-        x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(st.off, 0, 0);
-        if (img.style.opacity !== "0") img.style.opacity = "0";
-    }
-    var last = performance.now();
-    function tick(t) {
-        var dt = Math.min(32, t - last) / 16.67; last = t;
-        visible.forEach(function (st) {
-            if (!st.box.isConnected) { drop(st); visible.delete(st); states.delete(st.box); io.unobserve(st.box); return; }
-            var max = st.big ? 3 : 4.5, breeze = Math.sin(t / 1700 + st.ph) * .035;
-            st.v += (-.05 * st.a - .07 * st.v + breeze) * dt; st.a += st.v * dt;
-            st.a = Math.max(-max, Math.min(max, st.a));
-            st.bv += ((st.a * 1.25 - st.b) * .07 - st.bv * .14) * dt; st.b += st.bv * dt;   // طرف القميص يتأخر شوي عن العلّاقة
-            try { draw(st); } catch (err) { drop(st); }
-        });
-        requestAnimationFrame(tick);
-    }
-    requestAnimationFrame(tick);
-})();
-</script>
 </body>
 </html>
