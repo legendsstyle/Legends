@@ -2261,21 +2261,24 @@ function App() {
 }
 ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App, null));
 </script>
-<!-- ===== الملابس الحيّة: حركة تعليق خفيفة لصور المنتجات فقط، بدون أي تغيير في التصميم أو التصنيفات ===== -->
+<!-- ===== الملابس الحيّة: القميص يتمرجح من العلّاقة داخل صورته، والصورة والبطاقة ثابتتين. بدون أي تغيير في التصميم أو التصنيفات ===== -->
 <style id="ls-live-css">
-.ls-hang img{transform-origin:50% 0;will-change:transform;backface-visibility:hidden}
-@media (prefers-reduced-motion:reduce){.ls-hang img{transform:none!important}}
+.ls-hang{position:relative}
+.ls-hang canvas.ls-cv{position:absolute;pointer-events:none}
 </style>
 <script id="ls-live-js">
 (function () {
     if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var HOOK = 0.07;            // مكان العلّاقة من أعلى الصورة
+    var STRIPS = 30;            // عدد الشرائح لثني القميص
+    var DPR = Math.min(2, window.devicePixelRatio || 1);
     var states = new Map(), visible = new Set(), queued = false;
     var io = new IntersectionObserver(function (entries) {
         entries.forEach(function (e) {
             var st = states.get(e.target); if (!st) return;
             if (e.isIntersecting) {
                 visible.add(st);
-                if (!st.seen) { st.seen = true; st.a = (Math.random() < .5 ? -1 : 1) * (st.big ? 3 : 6); st.v = 0; }
+                if (!st.seen) { st.seen = true; st.a = (Math.random() < .5 ? -1 : 1) * (st.big ? 2.5 : 3.5); }
             } else visible.delete(st);
         });
     }, { rootMargin: "80px" });
@@ -2283,42 +2286,92 @@ ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(
         queued = false;
         document.querySelectorAll(".ls-hang").forEach(function (box) {
             if (states.has(box)) return;
-            var st = { box: box, a: 0, v: 0, ph: Math.random() * 6.28, big: box.classList.contains("ls-hang-big"), seen: false };
+            var st = { box: box, a: 0, v: 0, b: 0, bv: 0, ph: Math.random() * 6.28, big: box.classList.contains("ls-hang-big"), seen: false, key: "" };
             states.set(box, st); io.observe(box);
         });
     }
     new MutationObserver(function () { if (!queued) { queued = true; requestAnimationFrame(scan); } })
         .observe(document.body, { childList: true, subtree: true });
     scan();
-    // تمرير الماوس أو الإصبع فوق الصورة يحرّكها حسب سرعة واتجاه الحركة
-    var lx = null, ly = null;
+    var lx = null;
     document.addEventListener("pointermove", function (e) {
         if (lx !== null) {
             var box = e.target.closest && e.target.closest(".ls-hang"), st = box && states.get(box);
             if (st) {
                 var r = box.getBoundingClientRect(), lever = Math.max(.2, (e.clientY - r.top) / r.height);
-                st.v += Math.max(-1.2, Math.min(1.2, -(e.clientX - lx) * (st.big ? .015 : .035) * lever));
+                st.v += Math.max(-.6, Math.min(.6, -(e.clientX - lx) * (st.big ? .008 : .016) * lever));
             }
         }
-        lx = e.clientX; ly = e.clientY;
+        lx = e.clientX;
     }, { passive: true });
     document.addEventListener("pointerleave", function () { lx = null; });
-    // أثناء التصفح بالتمرير، القطع الظاهرة تتمايل بخفة
     var sy = window.scrollY;
     window.addEventListener("scroll", function () {
         var d = Math.max(-60, Math.min(60, window.scrollY - sy)); sy = window.scrollY;
-        visible.forEach(function (st) { if (!st.big) st.v += Math.abs(d) * .006 * Math.sin(st.ph * 7); });
+        visible.forEach(function (st) { if (!st.big) st.v += Math.abs(d) * .003 * Math.sin(st.ph * 7); });
     }, { passive: true });
+
+    function drop(st) {
+        if (st.cv) st.cv.remove();
+        if (st.img) st.img.style.opacity = "";
+        st.cv = st.off = st.img = null; st.key = "";
+    }
+    function draw(st) {
+        var img = st.box.querySelector("img");
+        if (img !== st.img) { drop(st); st.img = img; }
+        if (!img || !img.complete || !img.naturalWidth) return;
+        var cw = img.clientWidth, ch = img.clientHeight; if (!cw || !ch) return;
+        var key = cw + "x" + ch + img.currentSrc;
+        if (key !== st.key) {
+            if (!st.cv) {
+                st.cv = document.createElement("canvas"); st.cv.className = "ls-cv"; st.cv.setAttribute("aria-hidden", "true");
+                st.off = document.createElement("canvas");
+                img.insertAdjacentElement("afterend", st.cv);
+            }
+            st.cv.style.left = img.offsetLeft + "px"; st.cv.style.top = img.offsetTop + "px";
+            st.cv.style.width = cw + "px"; st.cv.style.height = ch + "px";
+            st.cv.width = st.off.width = Math.round(cw * DPR); st.cv.height = st.off.height = Math.round(ch * DPR);
+            var nw = img.naturalWidth, nh = img.naturalHeight, fit = getComputedStyle(img).objectFit;
+            var s = fit === "cover" ? Math.max(cw / nw, ch / nh) : fit === "fill" ? 0 : Math.min(cw / nw, ch / nh);
+            st.g = s ? { s: s, dw: nw * s, dh: nh * s, ox: (cw - nw * s) / 2, oy: (ch - nh * s) / 2, nw: nw, nh: nh }
+                     : { s: 1, dw: cw, dh: ch, ox: 0, oy: 0, nw: nw, nh: nh, fill: true };
+            st.key = key; st.la = 99;
+        }
+        if (Math.abs(st.a - st.la) < .004 && Math.abs(st.b - st.lb) < .004) return;
+        st.la = st.a; st.lb = st.b;
+        var g = st.g, x = st.cv.getContext("2d"), o = st.off.getContext("2d");
+        var sx = g.fill ? g.nw / cw : 1 / g.s, sy2 = g.fill ? g.nh / ch : 1 / g.s;
+        x.setTransform(DPR, 0, 0, DPR, 0, 0); x.clearRect(0, 0, cw, ch);
+        x.drawImage(img, g.ox, g.oy, g.dw, g.dh);
+        o.setTransform(DPR, 0, 0, DPR, 0, 0); o.globalCompositeOperation = "source-over"; o.clearRect(0, 0, cw, ch);
+        var hy = g.oy + g.dh * HOOK, span = g.oy + g.dh - hy, h = span / STRIPS, rad = Math.PI / 180;
+        for (var i = 0; i < STRIPS; i++) {
+            var y0 = hy + i * h, t = (i + .5) / STRIPS, ang = (st.a * (1 - t) + st.b * t) * rad;
+            var dx = Math.tan(ang) * (y0 + h / 2 - hy);
+            o.drawImage(img, 0, (y0 - g.oy) * sy2, g.nw, (h + 1) * sy2, g.ox + dx, y0, g.dw, h + 1);
+        }
+        // نخلي أطراف الصورة ثابتة، والحركة في القميص فقط
+        o.globalCompositeOperation = "destination-in";
+        var gh = o.createLinearGradient(g.ox, 0, g.ox + g.dw, 0);
+        gh.addColorStop(0, "rgba(0,0,0,0)"); gh.addColorStop(.12, "rgba(0,0,0,0)"); gh.addColorStop(.24, "#000");
+        gh.addColorStop(.76, "#000"); gh.addColorStop(.88, "rgba(0,0,0,0)"); gh.addColorStop(1, "rgba(0,0,0,0)");
+        o.fillStyle = gh; o.fillRect(0, 0, cw, ch);
+        var gv = o.createLinearGradient(0, g.oy, 0, g.oy + g.dh);
+        gv.addColorStop(0, "#000"); gv.addColorStop(.9, "#000"); gv.addColorStop(.985, "rgba(0,0,0,0)"); gv.addColorStop(1, "rgba(0,0,0,0)");
+        o.fillStyle = gv; o.fillRect(0, 0, cw, ch);
+        x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(st.off, 0, 0);
+        if (img.style.opacity !== "0") img.style.opacity = "0";
+    }
     var last = performance.now();
     function tick(t) {
         var dt = Math.min(32, t - last) / 16.67; last = t;
         visible.forEach(function (st) {
-            if (!st.box.isConnected) { visible.delete(st); states.delete(st.box); io.unobserve(st.box); return; }
-            var max = st.big ? 6 : 9, breeze = Math.sin(t / 1700 + st.ph) * .09;
+            if (!st.box.isConnected) { drop(st); visible.delete(st); states.delete(st.box); io.unobserve(st.box); return; }
+            var max = st.big ? 3 : 4.5, breeze = Math.sin(t / 1700 + st.ph) * .035;
             st.v += (-.05 * st.a - .07 * st.v + breeze) * dt; st.a += st.v * dt;
             st.a = Math.max(-max, Math.min(max, st.a));
-            var img = st.box.firstElementChild;
-            if (img && img.tagName === "IMG") img.style.transform = "rotate(" + st.a.toFixed(2) + "deg) skewX(" + (-st.a * .2).toFixed(2) + "deg)";
+            st.bv += ((st.a * 1.25 - st.b) * .07 - st.bv * .14) * dt; st.b += st.bv * dt;   // طرف القميص يتأخر شوي عن العلّاقة
+            try { draw(st); } catch (err) { drop(st); }
         });
         requestAnimationFrame(tick);
     }
