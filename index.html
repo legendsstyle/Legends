@@ -120,6 +120,12 @@ body{margin:0;background:#22201E;}
 </style>
 <style>
 .men-section-landing, .catalog-light { background: #F5F1EA; }
+.catalog-light .men-landing-hero { border-color: #ded5c8; }
+.catalog-light .men-landing-hero > [aria-hidden="true"] { background: #F5F1EA; }
+.catalog-light .men-landing-hero h1 { color: #27231e; }
+.catalog-light .men-landing-hero p, .catalog-light .men-landing-hero a { color: #51483d; }
+.catalog-light .men-landing-hero a:hover { color: #27231e; }
+.catalog-light .men-landing-hero p.tracking-widest { color: #806018; }
 .catalog-light > header { background: rgba(245,241,234,.96); border-color: #ded5c8; }
 .catalog-light > header button { color: #39332b; background: #eee7dc; --tw-ring-color: #d8cebf; }
 .catalog-light > header button:hover, .catalog-light > header .font-display { color: #27231e; }
@@ -1470,7 +1476,7 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
             React.createElement("div", {
                 "aria-hidden": true,
                 className: sectionCover ? "absolute inset-0 bg-cover bg-center" : "absolute inset-0 bg-gradient-to-l from-[#2C332C] via-[#22201E] to-[#22201E]",
-                style: sectionCover ? { backgroundImage: `linear-gradient(rgba(24, 22, 20, .78), rgba(24, 22, 20, .88)), url("${sectionCover}")` } : undefined
+                style: sectionCover ? { backgroundImage: `linear-gradient(rgba(245, 241, 234, .85), rgba(245, 241, 234, .94)), url("${sectionCover}")` } : undefined
             }),
             React.createElement("div", { className: "relative max-w-5xl mx-auto px-4 py-14 text-center" },
                 React.createElement("p", { className: "font-body text-[#C9A227] text-sm tracking-widest mb-2" }, t(GENDER_TAGLINE[gender] || "")),
