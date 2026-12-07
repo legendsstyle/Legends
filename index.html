@@ -20,6 +20,9 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="LEGENDS" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800;900&amp;family=Tajawal:wght@400;500;700&amp;display=swap" />
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
@@ -856,7 +859,7 @@ const totalStock = (product) => product.variants.reduce((s, v) => s + v.stock, 0
 /* ============ الخط والأنماط العامة ============ */
 function GlobalStyle() {
     return (React.createElement("style", null, `
-      @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@700;800;900&family=Tajawal:wght@400;500;700&display=swap');
+
       .font-display { font-family: 'Cairo', sans-serif; }
       .font-body { font-family: 'Tajawal', sans-serif; }
     `));
@@ -1156,6 +1159,28 @@ function GenderCards({ products, onPick }) {
 function LandingView({ products, stockReady, onPick }) {
     const { t } = React.useContext(StoreLanguage);
     useReveal();
+    const [showHeroVideo, setShowHeroVideo] = useState(false);
+    useEffect(() => {
+        const media = window.matchMedia("(min-width: 481px) and (prefers-reduced-motion: no-preference)");
+        const connection = navigator.connection;
+        let timer;
+        const update = () => {
+            clearTimeout(timer);
+            if (!media.matches || connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType || "")) {
+                setShowHeroVideo(false);
+                return;
+            }
+            timer = setTimeout(() => setShowHeroVideo(true), 1200);
+        };
+        update();
+        media.addEventListener?.("change", update);
+        connection?.addEventListener?.("change", update);
+        return () => {
+            clearTimeout(timer);
+            media.removeEventListener?.("change", update);
+            connection?.removeEventListener?.("change", update);
+        };
+    }, []);
 
     const STATS = [
         { n: stockReady ? products.reduce((sum, product) => sum + totalStock(product), 0).toLocaleString("ar-OM") : "…", l: t("قطعة متوفرة") },
@@ -1195,7 +1220,7 @@ function LandingView({ products, stockReady, onPick }) {
                 React.createElement("div", { className: "ls-grid" }),
                 React.createElement("div", { className: "ls-sweep" })
             ),
-            React.createElement("div", { className: "ls-video-wrap" },
+            showHeroVideo && React.createElement("div", { className: "ls-video-wrap" },
                 React.createElement("video", {
                     className: "ls-video",
                     src: "hero.mp4",
@@ -1204,19 +1229,12 @@ function LandingView({ products, stockReady, onPick }) {
                     loop: true,
                     playsInline: true,
                     controls: false,
-                    preload: "auto",
+                    preload: "metadata",
                     tabIndex: -1,
                     "aria-hidden": "true",
                     disablePictureInPicture: true,
                     controlsList: "nodownload noplaybackrate nofullscreen",
-                    ref: (el) => {
-                        if (!el) return;
-                        el.muted = true;                       // لازم للتشغيل التلقائي في iOS
-                        const go = () => { const p = el.play(); if (p && p.catch) p.catch(() => {}); };
-                        go();
-                        el.addEventListener("canplay", go, { once: true });
-                        document.addEventListener("visibilitychange", () => { if (!document.hidden) go(); });
-                    }
+
                 })
             ),
             React.createElement("div", { className: "ls-video-shield" }),
@@ -1351,6 +1369,21 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
         return categoryProducts.filter(p => p.name.toLowerCase().includes(query.toLowerCase()) &&
             (!selectedSize || p.variants.some(v => sizeFilterValue(v.size) === selectedSize && v.stock > 0)));
     }, [categoryProducts, search, selectedSize, shopBySize]);
+    const [visibleCount, setVisibleCount] = useState(24);
+    const moreRef = useRef(null);
+    useEffect(() => { setVisibleCount(24); }, [gender, category, search, selectedSize]);
+    useEffect(() => {
+        const el = moreRef.current;
+        if (!el || visibleCount >= filtered.length || typeof IntersectionObserver !== "function") return;
+        const observer = new IntersectionObserver(entries => {
+            if (entries.some(entry => entry.isIntersecting)) {
+                observer.disconnect();
+                setVisibleCount(count => count + 24);
+            }
+        }, { rootMargin: "240px" });
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [visibleCount, filtered.length, gender, category, search, selectedSize]);
     const addToCart = (item) => {
         setCart(prev => {
             const idx = prev.findIndex(i => i.productId === item.productId && i.size === item.size && i.color === item.color);
@@ -1469,7 +1502,8 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
                 selectedSize && React.createElement("button", { type: "button", onClick: () => setSelectedSize(""), className: "min-h-11 px-2 text-sm text-[#E7E3DE] underline" }, t("إلغاء الفلتر")),
                 selectedSize && stockReady && React.createElement("span", { role: "status", className: "text-sm text-[#A8A29A]" }, isEnglish ? `${filtered.length.toLocaleString("en-OM")} results` : `${filtered.length.toLocaleString("ar-OM")} نتيجة`)),
             React.createElement("div", { className: "grid grid-cols-2 md:grid-cols-3 gap-4 pt-2" },
-                filtered.map(p => React.createElement(ProductCard, { key: p.id, product: p, onOpen: setOpenProduct })),
+                filtered.slice(0, visibleCount).map(p => React.createElement(ProductCard, { key: p.id, product: p, onOpen: setOpenProduct })),
+                visibleCount < filtered.length && React.createElement("button", { ref: moreRef, type: "button", onClick: () => setVisibleCount(count => count + 24), className: "col-span-full mx-auto rounded-xl px-6 py-3 bg-[#2A2724] text-[#F5F3F0] font-body" }, isEnglish ? "Load more" : "عرض المزيد"),
                 stockReady && filtered.length === 0 && React.createElement("p", { className: "col-span-full text-center text-[#8A847B] py-12" }, selectedSize ? (isEnglish ? `No products in stock in size ${selectedSize}` : `ما فيه منتجات متوفرة بمقاس ${selectedSize} ضمن النتائج`) : shopBySize ? t("اختر مقاسك عشان تشوف المتوفر") : (category !== "الكل" && !search.trim() && (SECTIONS[gender] || []).some(sc => sc.name === category)) ? t("قريبًا — نجهّز منتجات هذا القسم") : t("\u0645\u0627 \u0641\u064A\u0647 \u0645\u0646\u062A\u062C\u0627\u062A \u0645\u0637\u0627\u0628\u0642\u0629")))),
         openProduct && React.createElement(ProductModal, { product: products.find(p=>p.id===openProduct.id) || openProduct, cart: cart, preferredSize: selectedSize, onClose: () => setOpenProduct(null), onAddToCart: addToCart }),
         showCart && React.createElement(CartModal, { cart: cart, products: products, onClose: () => setShowCart(false), onUpdateQty: updateQty, onRemove: removeItem, onCheckout: () => { setShowCart(false); setShowCheckout(true); } }),
