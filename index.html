@@ -722,7 +722,7 @@ function productTeam(p) {
     return "";
 }
 function teamLabel(team, english) { return english ? (TEAM_RULES.find(r => r[0] === team)?.[1] || team) : team; }
-const TEAM_ART = {"ريال مدريد":"madrid","برشلونة":"barcelona","مانشستر يونايتد":"united","يوفنتوس":"juventus","ليفربول":"liverpool","مانشستر سيتي":"city","تشيلسي":"chelsea","أرسنال":"arsenal","توتنهام":"tottenham","ميلان":"milan","إنتر ميلان":"inter-milan","إنتر ميامي":"inter-miami","نابولي":"napoli","نيوكاسل":"newcastle","بايرن ميونخ":"bayern","باريس سان جيرمان":"psg","بنفيكا":"benfica","مارسيليا":"marseille","ريال بيتيس":"betis","الأرجنتين":"argentina","البرتغال":"portugal","البرازيل":"brazil","فرنسا":"france","إسبانيا":"spain","ألمانيا":"germany","إنجلترا":"england","إيطاليا":"italy","هولندا":"netherlands","المغرب":"morocco","أتلتيكو مدريد":"atletico","أستون فيلا":"aston-villa","أياكس":"ajax","الأهلي":"al-ahli","الاتحاد":"al-ittihad","النصر":"al-nassr","الهلال":"al-hilal","اليابان":"japan","كوريا الجنوبية":"south-korea"};
+const TEAM_ART = {"ريال مدريد":"madrid","برشلونة":"barcelona","مانشستر يونايتد":"united","يوفنتوس":"juventus","ليفربول":"liverpool","مانشستر سيتي":"city","تشيلسي":"chelsea","أرسنال":"arsenal","توتنهام":"tottenham","ميلان":"milan","إنتر ميلان":"inter-milan","إنتر ميامي":"inter-miami","نابولي":"napoli","نيوكاسل":"newcastle","بايرن ميونخ":"bayern","باريس سان جيرمان":"psg","بنفيكا":"benfica","مارسيليا":"marseille","ريال بيتيس":"betis","الأرجنتين":"argentina","البرتغال":"portugal","البرازيل":"brazil","فرنسا":"france","إسبانيا":"spain","ألمانيا":"germany","إنجلترا":"england","إيطاليا":"italy","هولندا":"netherlands","المغرب":"morocco","أتلتيكو مدريد":"atletico","أستون فيلا":"aston-villa","أياكس":"ajax","الأهلي":"al-ahli","الاتحاد":"al-ittihad","النصر":"al-nassr","الهلال":"al-hilal","اليابان":"japan","كوريا الجنوبية":"south-korea","كولومبيا":"colombia","مصر":"egypt","Adidas":"adidas","Nike":"nike"};
 function TeamArtwork({team,kind}) {
     const slug = TEAM_ART[team];
     const [failed,setFailed] = useState(false);
@@ -1420,7 +1420,7 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
                 React.createElement("button", { onClick: () => setShowCart(true), className: "men-landing-cart relative w-10 h-10 rounded-xl bg-[#2A2724] flex items-center justify-center text-[#E7E3DE] ring-1 ring-[#3A3632]" },
                     React.createElement(ShoppingCart, { size: 18 }),
                     cart.length > 0 && React.createElement("span", { className: "absolute -top-1.5 -left-1.5 bg-[#C9A227] text-[#22201E] text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center" }, cart.reduce((s, i) => s + i.qty, 0))))),
-        team && TEAM_ART[team] && React.createElement("div",{className:"max-w-5xl mx-auto px-4 pt-4"},React.createElement(TeamArtwork,{key:team,team,kind:"stadium"})),
+        team && TEAM_ART[team] && !["Nike","Adidas"].includes(team) && React.createElement("div",{className:"max-w-5xl mx-auto px-4 pt-4"},React.createElement(TeamArtwork,{key:team,team,kind:"stadium"})),
         React.createElement("section", { className: "men-landing-hero relative overflow-hidden border-b border-[#3A3632]" },
             React.createElement("div", {
                 "aria-hidden": true,
