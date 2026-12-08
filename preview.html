@@ -1108,6 +1108,27 @@ function SizeHelper({ product, sizes, current, onPick, onOversize }) {
                     React.createElement("p", { className: "text-[11px] text-[#8A847B] mt-2" }, chartKey ? t("محسوب من جدول مقاسات المتجر، والقياسات اليدوية قد تختلف 1 إلى 3 سم.") : t("اقتراح تقريبي، ولو محتار راسلنا واتساب.")))
                 : note("اكتب قياساتك ويطلع لك المقاس المناسب. نحفظها على جهازك للمنتجات الجاية.")));
 }
+/* صور بطاقات الأقسام: من منتجات كل قسم، وبدون ما يتكرر نفس الفريق في أكثر من بطاقة.
+   نبدأ بريال مدريد الكحلي إذا موجود، وبعدين نوزّع الفرق على البطاقات عشان تطلع منوّعة. */
+function pickSectionPhotos(products) {
+    const withImg = products.filter(p => p.thumbUrl || p.fullUrl);
+    const teamOf = p => productTeam(p) || detectTeam(p.name) || p.id;
+    const favourite = p => /ريال|مدريد/.test(p.name) && /كحلي/.test(p.name) ? 0 : 1;
+    const used = new Set(), out = {};
+    const take = (list, n) => {
+        const ordered = [...list].sort((a, b) => favourite(a) - favourite(b));
+        const res = [];
+        for (const p of ordered) { if (res.length >= n) break; if (!used.has(teamOf(p))) { res.push(p); used.add(teamOf(p)); } }
+        for (const p of ordered) { if (res.length >= n) break; if (!res.includes(p)) res.push(p); } // لو ما فيه فرق كفاية
+        return res;
+    };
+    // الأقسام الصغيرة أول، عشان تاخذ فريقها قبل ما تستهلكه الأقسام الكبيرة
+    const sections = SECTIONS["رجال"].map(x => ({ name: x.name, list: withImg.filter(p => x.cats.includes(p.category)) }))
+        .sort((a, b) => a.list.length - b.list.length);
+    sections.forEach(x => { out[x.name] = take(x.list, 1); });
+    out["الكل"] = take(withImg, 3);
+    return out;
+}
 /* ============ بطاقات أقسام الرجال: لون خاص ورسمة لكل قسم (تتحمّل فوراً بدون صور) ============ */
 const ART_TEE = "M70 52 L48 62 L34 92 L52 100 L60 86 L60 160 L140 160 L140 86 L148 100 L166 92 L152 62 L130 52 Q100 70 70 52Z";
 const artSvg = inner => `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -1991,11 +2012,10 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
                 }, t(SIZE_SHOP)))),
         showMenSections
             ? React.createElement("div", { className: "max-w-5xl mx-auto grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 px-4 py-6" },
-                ["الكل", ...SECTIONS["رجال"].map(section => section.name)].map(name => {
+                ((sectionPhotos) => ["الكل", ...SECTIONS["رجال"].map(section => section.name)].map(name => {
                     // صورة حقيقية من منتجات القسم نفسه، عشان الزبون يشوف وش فيه بالضبط
                     const art = SECTION_ART[name] || SECTION_ART["نسخة اللاعبين"];
-                    const cats = name === "الكل" ? null : (SECTIONS["رجال"].find(x => x.name === name) || { cats: [] }).cats;
-                    const picks = genderProducts.filter(p => (p.thumbUrl || p.fullUrl) && (!cats || cats.includes(p.category))).slice(0, name === "الكل" ? 3 : 1);
+                    const picks = sectionPhotos[name] || [];
                     return React.createElement("button", {
                         key: name,
                         type: "button",
@@ -2007,7 +2027,7 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
                             ? React.createElement("span", { className: "ls-sec-photos n" + picks.length }, picks.map(p => React.createElement("img", { key: p.id, src: p.thumbUrl || p.fullUrl, alt: "", loading: "eager", decoding: "async" })))
                             : React.createElement("span", { className: "ls-sec-photos n1" }, React.createElement("img", { src: MEN_SECTION_COVERS[name] || MEN_SECTION_COVERS["نسخة اللاعبين"], alt: "", decoding: "async" })),
                         React.createElement("span", { className: "ls-sec-name font-display", style: { backgroundColor: art.bg } }, t(name)));
-                }))
+                }))(pickSectionPhotos(genderProducts)))
             : React.createElement("div", { className: "ls-cat max-w-5xl mx-auto px-4 py-2" },
             React.createElement("div", { className: "catalog-search flex items-center gap-2 bg-[#2A2724] rounded-xl px-3 py-2.5 ring-1 ring-[#3A3632]" },
                 React.createElement(Search, { size: 18, className: "text-[#8A847B]" }),
