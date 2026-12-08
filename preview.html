@@ -1122,38 +1122,74 @@ function groupByTeam(products, english) {
     const list = [...groups.entries()].map(([team, items]) => ({ team, label: team ? teamLabel(team, english) : (english ? "More" : "تشكيلة متنوعة"), items }));
     return list.sort((a, b) => (a.team ? 0 : 1) - (b.team ? 0 : 1) || b.items.length - a.items.length);
 }
-function LockerRoom({ products, onOpen }) {
-    const { t, isEnglish, formatPrice } = React.useContext(StoreLanguage);
+// صف واحد من الرف: علّاقة + قمصان، ويمشي لحاله
+function LockerRow({ groups, indexOf, onPick, paused, reverse, rowIndex }) {
+    const { isEnglish, formatPrice } = React.useContext(StoreLanguage);
     const scroller = useRef(null);
     const lastTouch = useRef(0);
-    const [focus, setFocus] = useState(null); // رقم القميص المختار في القائمة
-    const groups = useMemo(() => groupByTeam(products, isEnglish), [products, isEnglish]);
-    const flat = useMemo(() => groups.flatMap(g => g.items.map(p => ({ p, label: g.label }))), [groups]);
-    const indexOf = useMemo(() => new Map(flat.map((x, i) => [x.p.id, i])), [flat]);
+    const pausedRef = useRef(paused); pausedRef.current = paused;
     const pause = () => { lastTouch.current = Date.now(); };
-    const focusRef = useRef(null); focusRef.current = focus;
     useEffect(() => {
         const sc = scroller.current; if (!sc) return;
         if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-        let raf = 0, dir = -1, hovering = false, carry = 0;
+        let raf = 0, dir = reverse ? 1 : -1, hovering = false, carry = 0;
         const enter = e => { if (e.pointerType === "mouse") hovering = true; }, leave = () => { hovering = false; pause(); };
         sc.addEventListener("pointerenter", enter); sc.addEventListener("pointerleave", leave);
         const tick = () => {
-            if (!hovering && focusRef.current === null && Date.now() - lastTouch.current > 2500 && !document.hidden) {
-                carry += 0.5;
+            if (!hovering && !pausedRef.current && Date.now() - lastTouch.current > 2500 && !document.hidden) {
+                carry += 0.45;
                 const step = Math.floor(carry);
                 if (step) {
                     carry -= step;
                     const before = sc.scrollLeft;
                     sc.scrollLeft += dir * step;
-                    if (sc.scrollLeft === before) dir = -dir;
+                    if (sc.scrollLeft === before) dir = -dir; // وصل للنهاية: يرجع بالاتجاه الثاني
                 }
             }
             raf = requestAnimationFrame(tick);
         };
         raf = requestAnimationFrame(tick);
         return () => { cancelAnimationFrame(raf); sc.removeEventListener("pointerenter", enter); sc.removeEventListener("pointerleave", leave); };
-    }, [products.length]);
+    }, [groups]);
+    const go = step => {
+        const sc = scroller.current; if (!sc) return;
+        pause();
+        const rtl = getComputedStyle(sc).direction === "rtl";
+        sc.scrollBy({ left: step * (rtl ? -1 : 1) * sc.clientWidth * .8, behavior: "smooth" });
+    };
+    return React.createElement("div", { className: "ls-row", onTouchStart: pause, onWheel: pause, onPointerDown: pause },
+        React.createElement("div", { className: "ls-locker-rail", "aria-hidden": "true" }),
+        React.createElement("div", { ref: scroller, className: "ls-locker-scroll", role: "list" },
+            groups.map(g => React.createElement("div", { key: g.team || "_", className: "ls-team" },
+                React.createElement("div", { className: "ls-team-plate font-display" }, g.label, React.createElement("span", null, g.items.length.toLocaleString(isEnglish ? "en-OM" : "ar-OM"))),
+                React.createElement("div", { className: "ls-team-row" },
+                    g.items.map(p => React.createElement("button", {
+                        key: p.id, type: "button", role: "listitem", className: "ls-hanger",
+                        onClick: () => { pause(); onPick(indexOf.get(p.id)); },
+                        "aria-label": p.name + (p.price > 0 ? " — " + formatPrice(p.price) : "")
+                    },
+                        React.createElement("svg", { className: "ls-hook", viewBox: "0 0 40 34", "aria-hidden": "true" },
+                            React.createElement("path", { d: "M20 0 v6 q9 0 9 9 q0 8 -9 10 v9", fill: "none", stroke: "url(#ls-chrome)", strokeWidth: 3.5, strokeLinecap: "round" })),
+                        React.createElement("div", { className: "ls-shirt" },
+                            React.createElement(CatalogImage, { product: p, className: "w-full h-full object-cover",
+                                placeholder: React.createElement("span", { className: "font-display font-black text-[#22201E]/20 text-4xl" }, p.name.slice(0, 2)) })),
+                        React.createElement("span", { className: "ls-tag font-display" }, p.price > 0 ? formatPrice(p.price) : ""))))))),
+        React.createElement("button", { type: "button", onClick: () => go(-1), "aria-label": isEnglish ? "Previous" : "السابق", className: "ls-locker-btn ls-prev" }, isEnglish ? "‹" : "›"),
+        React.createElement("button", { type: "button", onClick: () => go(1), "aria-label": isEnglish ? "Next" : "التالي", className: "ls-locker-btn ls-next" }, isEnglish ? "›" : "‹"));
+}
+function LockerRoom({ products, onOpen }) {
+    const { t, isEnglish, formatPrice } = React.useContext(StoreLanguage);
+    const [focus, setFocus] = useState(null);
+    const groups = useMemo(() => groupByTeam(products, isEnglish), [products, isEnglish]);
+    // نقسم الفرق على رفّين بالتوازن، عشان ما يكون فيه فراغ ولا زحمة
+    const rows = useMemo(() => {
+        if (products.length < 6) return [groups];
+        const r = [[], []], n = [0, 0];
+        groups.forEach(g => { const k = n[0] <= n[1] ? 0 : 1; r[k].push(g); n[k] += g.items.length; });
+        return r;
+    }, [groups, products.length]);
+    const flat = useMemo(() => rows.flat().flatMap(g => g.items.map(p => ({ p, label: g.label }))), [rows]);
+    const indexOf = useMemo(() => new Map(flat.map((x, i) => [x.p.id, i])), [flat]);
     useEffect(() => {
         if (focus === null) return;
         const onKey = e => {
@@ -1164,12 +1200,6 @@ function LockerRoom({ products, onOpen }) {
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
     }, [focus, flat.length, isEnglish]);
-    const go = step => {
-        const sc = scroller.current; if (!sc) return;
-        pause();
-        const rtl = getComputedStyle(sc).direction === "rtl";
-        sc.scrollBy({ left: step * (rtl ? -1 : 1) * sc.clientWidth * .8, behavior: "smooth" });
-    };
     const sel = focus !== null ? flat[focus] : null;
     const sizesOf = p => {
         const map = new Map();
@@ -1179,29 +1209,14 @@ function LockerRoom({ products, onOpen }) {
     const ticker = isEnglish
         ? ["Player versions", "Shop by your size", "Delivery across Oman", "Order on WhatsApp"]
         : ["نسخة اللاعبين", "تسوّق حسب مقاسك", "توصيل لكل محافظات عُمان", "اطلب بسهولة عبر واتساب"];
-    return React.createElement("div", { className: "ls-locker" + (sel ? " is-focus" : ""), onTouchStart: pause, onWheel: pause, onPointerDown: pause },
-        React.createElement("div", { className: "ls-locker-rail", "aria-hidden": "true" }),
-        React.createElement("div", { ref: scroller, className: "ls-locker-scroll", role: "list", "aria-label": t("المنتجات") },
-            groups.map(g => React.createElement("div", { key: g.team || "_", className: "ls-team" },
-                React.createElement("div", { className: "ls-team-plate font-display" }, g.label, React.createElement("span", null, g.items.length.toLocaleString(isEnglish ? "en-OM" : "ar-OM"))),
-                React.createElement("div", { className: "ls-team-row" },
-                    g.items.map(p => React.createElement("button", {
-                        key: p.id, type: "button", role: "listitem", className: "ls-hanger",
-                        onClick: () => { pause(); setFocus(indexOf.get(p.id)); },
-                        "aria-label": p.name + (p.price > 0 ? " — " + formatPrice(p.price) : "")
-                    },
-                        React.createElement("svg", { className: "ls-hook", viewBox: "0 0 40 34", "aria-hidden": "true" },
-                            React.createElement("path", { d: "M20 0 v6 q9 0 9 9 q0 8 -9 10 v9", fill: "none", stroke: "url(#ls-chrome)", strokeWidth: 3.5, strokeLinecap: "round" })),
-                        React.createElement("div", { className: "ls-shirt" },
-                            React.createElement(CatalogImage, { product: p, className: "w-full h-full object-cover",
-                                placeholder: React.createElement("span", { className: "font-display font-black text-[#22201E]/20 text-4xl" }, p.name.slice(0, 2)) })),
-                        React.createElement("span", { className: "ls-tag font-display" }, p.price > 0 ? formatPrice(p.price) : "")))))) ),
+    return React.createElement("div", { className: "ls-locker" + (sel ? " is-focus" : "") + (rows.length > 1 ? " two" : "") },
+        React.createElement("div", { className: "ls-locker-logo", "aria-hidden": "true" }),
+        React.createElement("div", { className: "ls-rows", "aria-label": t("المنتجات") },
+            rows.map((g, k) => React.createElement(LockerRow, { key: k, rowIndex: k, groups: g, indexOf, onPick: setFocus, paused: sel !== null, reverse: k === 1 }))),
         React.createElement("svg", { width: 0, height: 0, style: { position: "absolute" }, "aria-hidden": "true" },
             React.createElement("defs", null,
                 React.createElement("linearGradient", { id: "ls-chrome", x1: 0, x2: 1 },
                     React.createElement("stop", { offset: 0, stopColor: "#7d8187" }), React.createElement("stop", { offset: .5, stopColor: "#f4f5f6" }), React.createElement("stop", { offset: 1, stopColor: "#8a8e94" })))),
-        !sel && React.createElement("button", { type: "button", onClick: () => go(-1), "aria-label": t("السابق"), className: "ls-locker-btn ls-prev" }, isEnglish ? "‹" : "›"),
-        !sel && React.createElement("button", { type: "button", onClick: () => go(1), "aria-label": t("التالي"), className: "ls-locker-btn ls-next" }, isEnglish ? "›" : "‹"),
         // ===== القميص المختار: قدّام وكبير، وجنبه بطاقة التفاصيل =====
         sel && React.createElement("div", { className: "ls-focus", role: "dialog", "aria-modal": "false", "aria-label": sel.p.name, onClick: () => setFocus(null) },
             React.createElement("div", { key: sel.p.id, className: "ls-focus-shirt", onClick: e => e.stopPropagation() },
@@ -2735,70 +2750,67 @@ ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(
 <style id="ls-locker-css">
 /* غرفة الملابس: مشهد كبير، علّاقة كروم، قمصان كل فريق متراكبة، والمختار يطلع قدّام مع بطاقة */
 .ls-cat{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.ls-cat>*{flex:1 1 100%;margin:0!important}
+.ls-cat>*{flex:1 1 100%;margin:0!important;min-width:0}
 .ls-cat>.catalog-search{flex:1 1 0;min-width:0}
 .ls-cat>.catalog-filter{flex:0 0 auto;gap:8px}
 .ls-cat>.catalog-filter label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-.ls-locker{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none;container-type:size;
-  height:clamp(460px,calc(100dvh - 200px),780px);display:flex;flex-direction:column;
+.ls-locker{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none;contain:inline-size;min-width:0;
+  height:clamp(520px,calc(100dvh - 170px),860px);display:flex;flex-direction:column;
   margin-inline:calc((min(100vw - 18px, 1440px) - 100%) / -2);
-  --card:min(60cqh,33cqw);
-  background:radial-gradient(80% 60% at 50% -5%,rgba(255,220,160,.22),transparent 62%),
-    repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 2px,transparent 2px 120px),linear-gradient(#2c2724,#171513 88%)}
+  background:radial-gradient(70% 50% at 50% 0%,rgba(255,226,170,.10),transparent 70%),linear-gradient(#262321,#171513)}
 @media (min-width:1100px){.ls-locker{border-radius:24px}}
-.ls-locker-rail{position:absolute;top:13cqh;left:0;right:0;height:14px;z-index:1;border-radius:7px;
-  background:linear-gradient(#ffffff,#d5d8dc 30%,#8c9096 55%,#5d6166 70%,#c9ccd0);box-shadow:0 10px 16px -6px rgba(0,0,0,.75)}
-.ls-locker-rail::before,.ls-locker-rail::after{content:"";position:absolute;bottom:6px;width:12px;height:13cqh;border-radius:4px;background:linear-gradient(90deg,#55595e,#e7e9ec,#55595e)}
-.ls-locker-rail::before{right:2%}.ls-locker-rail::after{left:2%}
-.ls-locker-scroll{position:relative;z-index:2;flex:1;display:flex;align-items:flex-start;gap:7cqw;overflow-x:auto;overflow-y:hidden;
-  padding:calc(13cqh - 6px) 6cqw 0;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+/* شعار المتجر في الخلفية بهدوء */
+.ls-locker-logo{position:absolute;inset:0;background:url("icon-512.png") center/min(62%,460px) no-repeat;mix-blend-mode:screen;opacity:.09;pointer-events:none}
+.ls-rows{position:relative;z-index:2;flex:1;min-height:0;display:flex;flex-direction:column}
+.ls-row{position:relative;flex:1;min-height:0;container-type:size;--card:min(calc(100cqh - 112px),calc(100cqw / 5.6))}
+.ls-locker-rail{position:absolute;top:34px;left:0;right:0;height:11px;z-index:1;border-radius:6px;
+  background:linear-gradient(#ffffff,#d5d8dc 30%,#8c9096 55%,#5d6166 70%,#c9ccd0);box-shadow:0 8px 12px -6px rgba(0,0,0,.75)}
+.ls-locker-scroll{position:relative;z-index:2;height:100%;display:flex;align-items:flex-start;gap:5cqw;overflow-x:auto;overflow-y:hidden;
+  padding:38px 3cqw 0;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
 .ls-locker-scroll::-webkit-scrollbar{display:none}
 .ls-team{flex:none;position:relative}
-.ls-team-plate{position:absolute;bottom:calc(100% + 14px);inset-inline-start:0;z-index:4;display:flex;gap:8px;align-items:center;white-space:nowrap;font-size:14px;font-weight:800;color:#F5F3F0;
-  background:rgba(20,18,16,.85);border:1px solid #C9A227;padding:5px 14px;border-radius:999px;box-shadow:0 4px 10px rgba(0,0,0,.5)}
-.ls-team-plate span{font-size:12px;color:#C9A227}
-.ls-team-row{display:flex}
-/* القمصان متراكبة: كل قميص يغطي جزء من اللي قبله، مثل الرف الحقيقي */
+.ls-team-plate{position:absolute;top:-36px;inset-inline-start:0;z-index:4;display:flex;gap:6px;align-items:center;white-space:nowrap;font-size:12px;font-weight:800;color:#F5F3F0;
+  background:rgba(20,18,16,.9);border:1px solid #C9A227;padding:2px 10px;border-radius:999px}
+.ls-team-plate span{font-size:11px;color:#C9A227}
+.ls-team-row{display:flex;gap:1.6cqw}
 .ls-hanger{position:relative;flex:none;width:var(--card);background:none;border:0;padding:0;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent;
-  transition:margin .45s cubic-bezier(.2,.8,.2,1),transform .45s cubic-bezier(.2,.8,.2,1),filter .35s}
-.ls-hanger+.ls-hanger{margin-inline-start:calc(var(--card) * -.58)}
-.ls-hook{display:block;width:30px;margin:0 auto -6px;position:relative;z-index:2}
-.ls-shirt{position:relative;aspect-ratio:1/1;border-radius:14px;overflow:hidden;background:#3a342e;transform-origin:50% 0;
-  box-shadow:-10px 16px 26px -8px rgba(0,0,0,.85);transition:transform .45s cubic-bezier(.2,.8,.2,1),box-shadow .45s}
+  transition:transform .4s cubic-bezier(.2,.8,.2,1),filter .3s}
+.ls-hook{display:block;width:26px;margin:-6px auto -6px;position:relative;z-index:2}
+.ls-shirt{position:relative;aspect-ratio:1/1;border-radius:12px;overflow:hidden;background:#3a342e;transform-origin:50% 0;
+  box-shadow:0 14px 22px -10px rgba(0,0,0,.85);transition:transform .4s cubic-bezier(.2,.8,.2,1),box-shadow .4s}
 .ls-shirt img{width:100%;height:100%;object-fit:cover}
-.ls-tag{display:block;margin-top:12px;text-align:center;white-space:nowrap;font-size:clamp(15px,2.4cqh,22px);font-weight:900;color:#F1C64A;opacity:0;transition:opacity .3s}
-.ls-hanger:first-child .ls-tag,.ls-hanger:hover .ls-tag,.ls-hanger:focus-visible .ls-tag{opacity:1}
+.ls-tag{display:block;margin-top:8px;text-align:center;white-space:nowrap;font-size:15px;font-weight:900;color:#F1C64A}
 @media (hover:hover){
-  .ls-team-row:hover .ls-hanger:not(:hover){filter:brightness(.6)}
-  .ls-hanger:hover{z-index:20;transform:translateY(-3cqh)}
-  .ls-hanger:hover+.ls-hanger{margin-inline-start:calc(var(--card) * -.12)}
-  .ls-hanger:hover .ls-shirt{transform:scale(1.12);box-shadow:0 30px 44px -10px rgba(0,0,0,.95),0 0 0 2px #C9A227}
+  .ls-team-row:hover .ls-hanger:not(:hover){filter:brightness(.65)}
+  .ls-hanger:hover{z-index:20}
+  .ls-hanger:hover .ls-shirt{transform:scale(1.1);box-shadow:0 26px 40px -10px rgba(0,0,0,.95),0 0 0 2px #C9A227}
+  .ls-hanger:hover .ls-tag{transform:translateY(8%)}
 }
+.ls-hanger:active .ls-shirt{transform:scale(1.05)}
 .ls-hanger:focus-visible{z-index:20}.ls-hanger:focus-visible .ls-shirt{box-shadow:0 0 0 3px #F1C64A}
-.ls-locker-btn{position:absolute;top:44%;z-index:6;width:48px;height:48px;border-radius:50%;background:rgba(20,18,16,.85);color:#F5F3F0;font-size:24px;line-height:1;border:1px solid #C9A227;display:grid;place-items:center}
-.ls-prev{inset-inline-start:14px}.ls-next{inset-inline-end:14px}
+.ls-locker-btn{position:absolute;top:52%;z-index:6;width:40px;height:40px;border-radius:50%;background:rgba(20,18,16,.85);color:#F5F3F0;font-size:22px;line-height:1;border:1px solid #C9A227;display:grid;place-items:center}
+.ls-prev{inset-inline-start:10px}.ls-next{inset-inline-end:10px}
 /* الشريط المتحرك تحت */
 .ls-ticker{position:relative;z-index:3;background:#C9A227;color:#22201E;white-space:nowrap;overflow:hidden;font-weight:900;font-size:14px;padding:9px 0}
 .ls-ticker>div{display:inline-block;animation:ls-run 40s linear infinite}
 .ls-ticker span{margin:0 14px}.ls-ticker i{font-style:normal;margin-inline-start:28px}
 @keyframes ls-run{from{transform:translateX(0)}to{transform:translateX(50%)}}
 /* القميص المختار */
-.ls-locker.is-focus .ls-locker-scroll{filter:blur(6px) brightness(.45);pointer-events:none}
-.ls-locker.is-focus .ls-locker-rail{filter:brightness(.5)}
-.ls-focus{position:absolute;inset:0 0 38px;z-index:10;display:flex;align-items:center;justify-content:center;gap:4cqw;padding:3cqh 5cqw}
-.ls-focus-shirt{flex:none;width:min(62cqh,46cqw);animation:ls-in .55s cubic-bezier(.2,.8,.2,1) both;perspective:1200px}
+.ls-locker.is-focus .ls-rows{filter:blur(6px) brightness(.45);pointer-events:none}
+.ls-focus{position:absolute;inset:0 0 38px;z-index:10;display:flex;align-items:center;justify-content:center;gap:4%;padding:2% 5%}
+.ls-focus-shirt{flex:none;width:min(calc((100dvh - 170px) * .62),44vw,560px);animation:ls-in .55s cubic-bezier(.2,.8,.2,1) both;perspective:1200px}
 .ls-hook-big{width:44px;margin-bottom:-8px}
 .ls-focus-img{aspect-ratio:1/1;border-radius:18px;overflow:hidden;background:#3a342e;box-shadow:0 40px 60px -16px rgba(0,0,0,.95),0 0 0 2px #C9A227;
   transform-origin:50% 0;animation:ls-sway 6s ease-in-out .6s infinite}
 .ls-focus-img img{width:100%;height:100%;object-fit:cover}
-@keyframes ls-in{from{opacity:0;transform:translateY(8cqh) scale(.6)}to{opacity:1;transform:none}}
+@keyframes ls-in{from{opacity:0;transform:translateY(40px) scale(.6)}to{opacity:1;transform:none}}
 @keyframes ls-sway{0%,100%{transform:rotateY(-9deg) rotateZ(.6deg)}50%{transform:rotateY(9deg) rotateZ(-.6deg)}}
-.ls-card{position:relative;width:min(360px,40cqw);background:rgba(28,25,23,.94);border:1px solid #3A3632;border-radius:20px;padding:22px;color:#F5F3F0;
+.ls-card{position:relative;width:min(360px,40vw);background:rgba(28,25,23,.94);border:1px solid #3A3632;border-radius:20px;padding:22px;color:#F5F3F0;
   box-shadow:0 24px 50px rgba(0,0,0,.6);animation:ls-card .5s .12s cubic-bezier(.2,.8,.2,1) both}
 @keyframes ls-card{from{opacity:0;transform:translateX(-30px)}to{opacity:1;transform:none}}
 .ls-card-x{position:absolute;top:12px;inset-inline-end:12px;width:36px;height:36px;border-radius:50%;background:#2A2724;color:#A8A29A;border:1px solid #3A3632}
 .ls-card-team{margin:0 0 4px;color:#C9A227;font-size:13px;font-weight:700}
-.ls-card-name{margin:0;font-size:clamp(20px,3cqh,28px);font-weight:900;line-height:1.25;padding-inline-end:36px}
+.ls-card-name{margin:0;font-size:clamp(20px,2.4vw,28px);font-weight:900;line-height:1.25;padding-inline-end:36px}
 .ls-card-price{margin:10px 0 14px;font-size:26px;font-weight:900;color:#F1C64A}
 .ls-card-price s{margin-inline-start:10px;font-size:15px;color:#8A847B;font-weight:400}
 .ls-card-label{margin:0 0 8px;font-size:12px;color:#A8A29A}
@@ -2809,11 +2821,13 @@ ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(
 .ls-card-nav{display:flex;align-items:center;justify-content:space-between;margin-top:14px;color:#A8A29A;font-size:13px}
 .ls-card-nav button{width:44px;height:44px;border-radius:50%;background:#2A2724;color:#F5F3F0;font-size:22px;border:1px solid #3A3632}
 @media (max-width:639px){
-  .ls-cat{margin-top:0}
-  .ls-locker{margin-inline:-16px;height:clamp(420px,132vw,600px);--card:min(56cqh,72cqw)}
+  .ls-locker{margin-inline:-16px;height:calc(2 * (100vw / 2.35 + 96px) + 38px)}
+  .ls-row{--card:min(calc(100cqh - 100px),calc(100cqw / 2.35))}
+  .ls-locker-scroll{gap:24px;padding-inline:14px}
+  .ls-team-row{gap:10px}
   .ls-locker-btn{display:none}
-  .ls-focus{flex-direction:column;gap:12px;padding:12px 14px 10px;justify-content:flex-start}
-  .ls-focus-shirt{width:min(36cqh,62cqw)}
+  .ls-focus{position:fixed;inset:0;z-index:60;flex-direction:column;gap:14px;padding:28px 16px 24px;justify-content:flex-start;overflow-y:auto;background:rgba(18,16,14,.96)}
+  .ls-focus-shirt{width:min(72vw,44dvh)}
   .ls-card{width:100%;padding:16px;border-radius:16px}
   .ls-card-price{margin:6px 0 10px;font-size:22px}
   .ls-card-cta{margin-top:12px;min-height:48px}
