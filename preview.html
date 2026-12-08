@@ -1180,7 +1180,7 @@ function LockerRow({ groups, indexOf, onPick, paused, reverse, rowIndex }) {
         React.createElement("button", { type: "button", onClick: () => go(-1), "aria-label": isEnglish ? "Previous" : "السابق", className: "ls-locker-btn ls-prev" }, isEnglish ? "‹" : "›"),
         React.createElement("button", { type: "button", onClick: () => go(1), "aria-label": isEnglish ? "Next" : "التالي", className: "ls-locker-btn ls-next" }, isEnglish ? "›" : "‹"));
 }
-function LockerRoom({ products, onOpen }) {
+function LockerRoom({ products, onOpen, paused = false }) {
     const { t, isEnglish, formatPrice } = React.useContext(StoreLanguage);
     const [focus, setFocus] = useState(null);
     const groups = useMemo(() => groupByTeam(products, isEnglish), [products, isEnglish]);
@@ -1212,10 +1212,10 @@ function LockerRoom({ products, onOpen }) {
     const ticker = isEnglish
         ? ["Player versions", "Shop by your size", "Delivery across Oman", "Order on WhatsApp"]
         : ["نسخة اللاعبين", "تسوّق حسب مقاسك", "توصيل لكل محافظات عُمان", "اطلب بسهولة عبر واتساب"];
-    return React.createElement("div", { className: "ls-locker" + (rows.length > 1 ? " two" : " one") },
+    return React.createElement("div", { className: "ls-locker" + (rows.length > 1 ? " two" : " one") + (paused ? " is-paused" : "") },
         React.createElement("div", { className: "ls-locker-logo", "aria-hidden": "true" }),
         React.createElement("div", { className: "ls-rows", "aria-label": t("المنتجات") },
-            rows.map((g, k) => React.createElement(LockerRow, { key: k, rowIndex: k, groups: g, indexOf, onPick: i => onOpen(flat[i].p), paused: false, reverse: k === 1 }))),
+            rows.map((g, k) => React.createElement(LockerRow, { key: k, rowIndex: k, groups: g, indexOf, onPick: i => onOpen(flat[i].p), paused, reverse: k === 1 }))),
         React.createElement("svg", { width: 0, height: 0, style: { position: "absolute" }, "aria-hidden": "true" },
             React.createElement("defs", null,
                 React.createElement("linearGradient", { id: "ls-chrome", x1: 0, x2: 1 },
@@ -1224,6 +1224,15 @@ function LockerRoom({ products, onOpen }) {
             React.createElement("div", null, [0, 1, 2, 3].flatMap(k => ticker.map((w, i) => React.createElement("span", { key: k + "-" + i }, w, React.createElement("i", null, "✦")))))));
 }
 /* ============ مودال تفاصيل المنتج + إضافة للسلة ============ */
+/* صورة القميص في النافذة: تطلع فوراً بالصورة الصغيرة (محمّلة أصلاً من الرف)، وبعدين تتبدّل بالكبيرة بهدوء أول ما تجهز */
+function ModalShirtImage({ product }) {
+    const [ready, setReady] = useState(false);
+    const full = product.fullUrl && product.fullUrl !== product.thumbUrl ? product.fullUrl : null;
+    return React.createElement("div", { className: "ls-pm-img" },
+        React.createElement(CatalogImage, { product, eager: true, className: "w-full h-full object-cover" }),
+        full && React.createElement("img", { src: full, alt: "", "aria-hidden": "true", decoding: "async", onLoad: () => setReady(true),
+            className: "ls-pm-full" + (ready ? " on" : "") }));
+}
 function ProductModal({ product, cart, preferredSize, onClose, onAddToCart, onOversize }) {
     const { t, isEnglish, formatPrice } = React.useContext(StoreLanguage);
     const sizes = [...new Set(product.variants.map(v => v.size))];
@@ -1250,8 +1259,7 @@ function ProductModal({ product, cart, preferredSize, onClose, onAddToCart, onOv
         React.createElement("div", { className: "ls-pm-shirt", onClick: e => e.stopPropagation() },
             React.createElement("svg", { className: "ls-pm-hook", viewBox: "0 0 40 34", "aria-hidden": "true" },
                 React.createElement("path", { d: "M20 0 v6 q9 0 9 9 q0 8 -9 10 v9", fill: "none", stroke: "#d4d7db", strokeWidth: 3.5, strokeLinecap: "round" })),
-            React.createElement("div", { className: "ls-pm-img" },
-                React.createElement(CatalogImage, { key: product.id, product, eager: true, full: true, className: "w-full h-full object-cover" }))),
+            React.createElement(ModalShirtImage, { key: product.id, product })),
         React.createElement("div", { className: "ls-pm-card bg-[#2A2724] rounded-2xl max-w-md w-full max-h-[90dvh] overflow-y-auto ring-1 ring-[#3A3632] font-body", onClick: e => e.stopPropagation() },
             React.createElement("div", { className: "flex items-center justify-between p-4 border-b border-[#3A3632]" },
                 React.createElement("h2", { className: "font-display font-bold text-[#F5F3F0] text-lg" }, product.name),
@@ -1954,7 +1962,7 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
                 selectedSize && React.createElement("button", { type: "button", onClick: () => setSelectedSize(""), className: "min-h-11 px-2 text-sm text-[#E7E3DE] underline" }, t("إلغاء الفلتر")),
                 selectedSize && stockReady && React.createElement("span", { role: "status", className: "text-sm text-[#A8A29A]" }, isEnglish ? `${filtered.length.toLocaleString("en-OM")} results` : `${filtered.length.toLocaleString("ar-OM")} نتيجة`)),
             React.createElement("div", { className: "pt-2" },
-                filtered.length > 0 && React.createElement(LockerRoom, { key: [gender, category, search, selectedSize].join("|"), products: filtered, onOpen: setOpenProduct }),
+                filtered.length > 0 && React.createElement(LockerRoom, { key: [gender, category, search, selectedSize].join("|"), products: filtered, onOpen: setOpenProduct, paused: !!openProduct }),
                 stockReady && filtered.length === 0 && React.createElement("p", { className: "catalog-empty col-span-full text-center text-[#8A847B] py-12" }, selectedSize ? (isEnglish ? `No products in stock in size ${selectedSize}` : `ما فيه منتجات متوفرة بمقاس ${selectedSize} ضمن النتائج`) : shopBySize ? t("اختر مقاسك عشان تشوف المتوفر") : (category !== "الكل" && !search.trim() && (SECTIONS[gender] || []).some(sc => sc.name === category)) ? t("قريبًا — نجهّز منتجات هذا القسم") : t("\u0645\u0627 \u0641\u064A\u0647 \u0645\u0646\u062A\u062C\u0627\u062A \u0645\u0637\u0627\u0628\u0642\u0629")))),
         openProduct && React.createElement(ProductModal, { product: products.find(p=>p.id===openProduct.id) || openProduct, cart: cart, preferredSize: selectedSize, onClose: () => setOpenProduct(null), onAddToCart: addToCart, onOversize: gender === "رجال" ? () => { setOpenProduct(null); chooseMenSection("الأوفر سايز"); } : null }),
         showCart && React.createElement(CartModal, { cart: cart, products: products, onClose: () => setShowCart(false), onUpdateQty: updateQty, onRemove: removeItem, onCheckout: () => { setShowCart(false); setShowCheckout(true); } }),
@@ -2844,6 +2852,13 @@ ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(
   .ls-pm-card{max-height:none;overflow:visible}
 }
 @media (prefers-reduced-motion:reduce){.ls-pm-shirt,.ls-pm-img,.ls-pm-card{animation:none}}
+
+/* السرعة: الصورة الكبيرة تطلع فوق الصغيرة لما تجهز، والرف والشريط يوقفون والنافذة مفتوحة */
+.ls-pm-img{position:relative}
+.ls-pm-full{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s}
+.ls-pm-full.on{opacity:1}
+.ls-locker.is-paused .ls-ticker>div{animation-play-state:paused}
+@media (max-width:767px){.ls-pm-overlay{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);background:rgba(14,12,11,.72)}}
 </style>
 
 </body>
