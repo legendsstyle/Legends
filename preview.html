@@ -1244,14 +1244,20 @@ function ProductModal({ product, cart, preferredSize, onClose, onAddToCart, onOv
     const [chartOpen, setChartOpen] = useState(false);
     const [chartError, setChartError] = useState(false);
     useEffect(() => { setQty(1); }, [size, color]);
-    return (React.createElement("div", { className: "fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4", onClick: onClose },
-        React.createElement("div", { className: "bg-[#2A2724] rounded-2xl max-w-md w-full max-h-[90dvh] overflow-y-auto ring-1 ring-[#3A3632] font-body", onClick: e => e.stopPropagation() },
+    // مثل فيديو العرض: الخلفية ضبابية، والقميص كبير ومعلّق، وجنبه مربع التفاصيل
+    return (React.createElement("div", { className: "ls-pm-overlay fixed inset-0 z-50 flex items-center justify-center p-4", onClick: onClose },
+        React.createElement("div", { className: "ls-pm" },
+        React.createElement("div", { className: "ls-pm-shirt", onClick: e => e.stopPropagation() },
+            React.createElement("svg", { className: "ls-pm-hook", viewBox: "0 0 40 34", "aria-hidden": "true" },
+                React.createElement("path", { d: "M20 0 v6 q9 0 9 9 q0 8 -9 10 v9", fill: "none", stroke: "#d4d7db", strokeWidth: 3.5, strokeLinecap: "round" })),
+            React.createElement("div", { className: "ls-pm-img" },
+                React.createElement(CatalogImage, { key: product.id, product, eager: true, full: true, className: "w-full h-full object-cover" }))),
+        React.createElement("div", { className: "ls-pm-card bg-[#2A2724] rounded-2xl max-w-md w-full max-h-[90dvh] overflow-y-auto ring-1 ring-[#3A3632] font-body", onClick: e => e.stopPropagation() },
             React.createElement("div", { className: "flex items-center justify-between p-4 border-b border-[#3A3632]" },
                 React.createElement("h2", { className: "font-display font-bold text-[#F5F3F0] text-lg" }, product.name),
                 React.createElement("button", { onClick: onClose, className: "text-[#A8A29A] hover:text-[#F5F3F0]" },
                     React.createElement(X, { size: 20 }))),
             React.createElement("div", { className: "p-4 space-y-4" },
-                React.createElement(CatalogImage, { key: product.id, product, eager: true, full: true, className: "w-full h-[22rem] sm:h-[26rem] object-contain rounded-xl bg-[#332F2B] p-3" }),
                 React.createElement("div", { className: "flex items-center justify-between" },
                     React.createElement("span", { className: "text-[#A8A29A] text-sm" }, t(displayCategory(product.category))),
                     product.price > 0
@@ -1287,7 +1293,7 @@ function ProductModal({ product, cart, preferredSize, onClose, onAddToCart, onOv
                         React.createElement("button", { disabled: qty >= available, onClick: () => setQty(q => q + 1), className: "w-8 h-8 rounded-lg bg-[#332F2B] text-[#E7E3DE] disabled:opacity-30 flex items-center justify-center" },
                             React.createElement(Plus, { size: 16 })))),
                 inCart > 0 && React.createElement("p", { className: "text-xs text-[#8A847B] -mt-2" }, isEnglish ? `Already in your cart: ${inCart}` : `\u0639\u0646\u062F\u0643 \u0628\u0627\u0644\u0633\u0644\u0629 \u0628\u0627\u0644\u0641\u0639\u0644: ${inCart}`),
-                React.createElement("button", { disabled: available <= 0 || !(product.price > 0), onClick: () => { onAddToCart({ productId: product.id, name: product.name, size, color, price: product.price, qty }); onClose(); }, className: "w-full py-3 rounded-xl bg-[#F5F3F0] hover:bg-white disabled:bg-[#332F2B] disabled:text-[#8A847B] text-[#22201E] font-display font-bold transition-colors" }, !(product.price > 0) ? t("السعر غير محدد بعد") : available <= 0 ? t("نفذ من المخزون") : t("أضف للسلة"))))));
+                React.createElement("button", { disabled: available <= 0 || !(product.price > 0), onClick: () => { onAddToCart({ productId: product.id, name: product.name, size, color, price: product.price, qty }); onClose(); }, className: "w-full py-3 rounded-xl bg-[#F5F3F0] hover:bg-white disabled:bg-[#332F2B] disabled:text-[#8A847B] text-[#22201E] font-display font-bold transition-colors" }, !(product.price > 0) ? t("السعر غير محدد بعد") : available <= 0 ? t("نفذ من المخزون") : t("أضف للسلة")))))));
 }
 /* ============ سلة المشتريات ============ */
 function CartModal({ cart, products, onClose, onUpdateQty, onRemove, onCheckout }) {
@@ -2822,6 +2828,22 @@ ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(
   .ls-card-nav{margin-top:10px}
 }
 @media (prefers-reduced-motion:reduce){.ls-shirt,.ls-hanger,.ls-tag{transition:none}.ls-ticker>div,.ls-focus-img,.ls-focus-shirt,.ls-card{animation:none}}
+
+/* نافذة المنتج مثل فيديو العرض */
+.ls-pm-overlay{background:rgba(14,12,11,.55);-webkit-backdrop-filter:blur(14px) saturate(.85);backdrop-filter:blur(14px) saturate(.85)}
+.ls-pm{display:flex;align-items:center;justify-content:center;gap:44px;width:100%;max-width:1040px;max-height:94dvh;pointer-events:none}
+.ls-pm>*{pointer-events:auto}
+.ls-pm-shirt{flex:none;width:min(44vw,520px,calc(86dvh - 40px));animation:ls-in .5s cubic-bezier(.2,.8,.2,1) both}
+.ls-pm-hook{display:block;width:44px;margin:0 auto -8px;position:relative;z-index:2}
+.ls-pm-img{aspect-ratio:1/1;border-radius:20px;overflow:hidden;background:#3a342e;box-shadow:0 40px 70px -16px rgba(0,0,0,.95),0 0 0 2px #C9A227;transform-origin:50% 0;animation:ls-sway 6s ease-in-out .6s infinite}
+.ls-pm-card{flex:none;animation:ls-card .45s .1s cubic-bezier(.2,.8,.2,1) both;box-shadow:0 24px 50px rgba(0,0,0,.55)}
+@media (max-width:767px){
+  .ls-pm-overlay{align-items:flex-start;overflow-y:auto}
+  .ls-pm{flex-direction:column;gap:14px;max-height:none;padding:6px 0 20px}
+  .ls-pm-shirt{width:min(74vw,42dvh)}
+  .ls-pm-card{max-height:none;overflow:visible}
+}
+@media (prefers-reduced-motion:reduce){.ls-pm-shirt,.ls-pm-img,.ls-pm-card{animation:none}}
 </style>
 
 </body>
