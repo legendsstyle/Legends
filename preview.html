@@ -1108,11 +1108,10 @@ function SizeHelper({ product, sizes, current, onPick, onOversize }) {
                     React.createElement("p", { className: "text-[11px] text-[#8A847B] mt-2" }, chartKey ? t("محسوب من جدول مقاسات المتجر، والقياسات اليدوية قد تختلف 1 إلى 3 سم.") : t("اقتراح تقريبي، ولو محتار راسلنا واتساب.")))
                 : note("اكتب قياساتك ويطلع لك المقاس المناسب. نحفظها على جهازك للمنتجات الجاية.")));
 }
-/* ============ غرفة الملابس: قمصان كل فريق معلّقة جنب بعض على علّاقة وحدة، والعرض يمشي لحاله ============
-   - القمصان من قدّام وواضحة: حوالي 5 قمصان في الشاشة على الكمبيوتر، و2 ونص على الجوال.
-   - كل فريق مجموعة لحاله عليها لوحة باسمه.
-   - لما تمرّر على قميص يكبر أكثر، والضغط يفتح التفاصيل.
-   - الرف يتحرك ببطء لحاله، ويوقف أول ما يلمسه الزبون. */
+/* ============ غرفة الملابس (مثل فيديو العرض) ============
+   - القسم كله مشهد واحد كبير: جدار داكن، علّاقة كروم، وقمصان كل فريق متراكبة جنب بعض.
+   - المرور على قميص يطلّعه من المجموعة، والضغط عليه يجيبه قدّام كبير وجنبه بطاقة التفاصيل.
+   - العرض يمشي لحاله ببطء، ويوقف أول ما يلمسه الزبون. وتحت شريط متحرك. */
 function groupByTeam(products, english) {
     const groups = new Map();
     products.forEach(p => {
@@ -1121,15 +1120,18 @@ function groupByTeam(products, english) {
         groups.get(team).push(p);
     });
     const list = [...groups.entries()].map(([team, items]) => ({ team, label: team ? teamLabel(team, english) : (english ? "More" : "تشكيلة متنوعة"), items }));
-    // الفرق اللي عندها قمصان أكثر أول، و«تشكيلة متنوعة» آخر شي
     return list.sort((a, b) => (a.team ? 0 : 1) - (b.team ? 0 : 1) || b.items.length - a.items.length);
 }
 function LockerRoom({ products, onOpen }) {
     const { t, isEnglish, formatPrice } = React.useContext(StoreLanguage);
     const scroller = useRef(null);
     const lastTouch = useRef(0);
+    const [focus, setFocus] = useState(null); // رقم القميص المختار في القائمة
     const groups = useMemo(() => groupByTeam(products, isEnglish), [products, isEnglish]);
+    const flat = useMemo(() => groups.flatMap(g => g.items.map(p => ({ p, label: g.label }))), [groups]);
+    const indexOf = useMemo(() => new Map(flat.map((x, i) => [x.p.id, i])), [flat]);
     const pause = () => { lastTouch.current = Date.now(); };
+    const focusRef = useRef(null); focusRef.current = focus;
     useEffect(() => {
         const sc = scroller.current; if (!sc) return;
         if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -1137,14 +1139,14 @@ function LockerRoom({ products, onOpen }) {
         const enter = e => { if (e.pointerType === "mouse") hovering = true; }, leave = () => { hovering = false; pause(); };
         sc.addEventListener("pointerenter", enter); sc.addEventListener("pointerleave", leave);
         const tick = () => {
-            if (!hovering && Date.now() - lastTouch.current > 2500 && !document.hidden) {
+            if (!hovering && focusRef.current === null && Date.now() - lastTouch.current > 2500 && !document.hidden) {
                 carry += 0.5;
                 const step = Math.floor(carry);
                 if (step) {
                     carry -= step;
                     const before = sc.scrollLeft;
                     sc.scrollLeft += dir * step;
-                    if (sc.scrollLeft === before) dir = -dir; // وصل للنهاية: يرجع بالاتجاه الثاني
+                    if (sc.scrollLeft === before) dir = -dir;
                 }
             }
             raf = requestAnimationFrame(tick);
@@ -1152,13 +1154,32 @@ function LockerRoom({ products, onOpen }) {
         raf = requestAnimationFrame(tick);
         return () => { cancelAnimationFrame(raf); sc.removeEventListener("pointerenter", enter); sc.removeEventListener("pointerleave", leave); };
     }, [products.length]);
+    useEffect(() => {
+        if (focus === null) return;
+        const onKey = e => {
+            if (e.key === "Escape") setFocus(null);
+            if (e.key === "ArrowLeft") setFocus(i => (i + (isEnglish ? -1 : 1) + flat.length) % flat.length);
+            if (e.key === "ArrowRight") setFocus(i => (i + (isEnglish ? 1 : -1) + flat.length) % flat.length);
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [focus, flat.length, isEnglish]);
     const go = step => {
         const sc = scroller.current; if (!sc) return;
         pause();
         const rtl = getComputedStyle(sc).direction === "rtl";
         sc.scrollBy({ left: step * (rtl ? -1 : 1) * sc.clientWidth * .8, behavior: "smooth" });
     };
-    return React.createElement("div", { className: "ls-locker", onTouchStart: pause, onWheel: pause, onPointerDown: pause },
+    const sel = focus !== null ? flat[focus] : null;
+    const sizesOf = p => {
+        const map = new Map();
+        p.variants.forEach(v => map.set(v.size, (map.get(v.size) || 0) + (v.stock > 0 ? v.stock : 0)));
+        return [...map.entries()];
+    };
+    const ticker = isEnglish
+        ? ["Player versions", "Shop by your size", "Delivery across Oman", "Order on WhatsApp"]
+        : ["نسخة اللاعبين", "تسوّق حسب مقاسك", "توصيل لكل محافظات عُمان", "اطلب بسهولة عبر واتساب"];
+    return React.createElement("div", { className: "ls-locker" + (sel ? " is-focus" : ""), onTouchStart: pause, onWheel: pause, onPointerDown: pause },
         React.createElement("div", { className: "ls-locker-rail", "aria-hidden": "true" }),
         React.createElement("div", { ref: scroller, className: "ls-locker-scroll", role: "list", "aria-label": t("المنتجات") },
             groups.map(g => React.createElement("div", { key: g.team || "_", className: "ls-team" },
@@ -1166,7 +1187,7 @@ function LockerRoom({ products, onOpen }) {
                 React.createElement("div", { className: "ls-team-row" },
                     g.items.map(p => React.createElement("button", {
                         key: p.id, type: "button", role: "listitem", className: "ls-hanger",
-                        onClick: () => { pause(); onOpen(p); },
+                        onClick: () => { pause(); setFocus(indexOf.get(p.id)); },
                         "aria-label": p.name + (p.price > 0 ? " — " + formatPrice(p.price) : "")
                     },
                         React.createElement("svg", { className: "ls-hook", viewBox: "0 0 40 34", "aria-hidden": "true" },
@@ -1179,10 +1200,31 @@ function LockerRoom({ products, onOpen }) {
             React.createElement("defs", null,
                 React.createElement("linearGradient", { id: "ls-chrome", x1: 0, x2: 1 },
                     React.createElement("stop", { offset: 0, stopColor: "#7d8187" }), React.createElement("stop", { offset: .5, stopColor: "#f4f5f6" }), React.createElement("stop", { offset: 1, stopColor: "#8a8e94" })))),
-        React.createElement("div", { className: "ls-locker-floor" },
-            React.createElement("p", { className: "ls-locker-hint font-body" }, isEnglish ? "Swipe to browse · tap a shirt for details" : "اسحب يمين ويسار · واضغط على أي قميص للتفاصيل")),
-        React.createElement("button", { type: "button", onClick: () => go(-1), "aria-label": t("السابق"), className: "ls-locker-btn ls-prev" }, isEnglish ? "‹" : "›"),
-        React.createElement("button", { type: "button", onClick: () => go(1), "aria-label": t("التالي"), className: "ls-locker-btn ls-next" }, isEnglish ? "›" : "‹"));
+        !sel && React.createElement("button", { type: "button", onClick: () => go(-1), "aria-label": t("السابق"), className: "ls-locker-btn ls-prev" }, isEnglish ? "‹" : "›"),
+        !sel && React.createElement("button", { type: "button", onClick: () => go(1), "aria-label": t("التالي"), className: "ls-locker-btn ls-next" }, isEnglish ? "›" : "‹"),
+        // ===== القميص المختار: قدّام وكبير، وجنبه بطاقة التفاصيل =====
+        sel && React.createElement("div", { className: "ls-focus", role: "dialog", "aria-modal": "false", "aria-label": sel.p.name, onClick: () => setFocus(null) },
+            React.createElement("div", { key: sel.p.id, className: "ls-focus-shirt", onClick: e => e.stopPropagation() },
+                React.createElement("svg", { className: "ls-hook ls-hook-big", viewBox: "0 0 40 34", "aria-hidden": "true" },
+                    React.createElement("path", { d: "M20 0 v6 q9 0 9 9 q0 8 -9 10 v9", fill: "none", stroke: "url(#ls-chrome)", strokeWidth: 3.5, strokeLinecap: "round" })),
+                React.createElement("div", { className: "ls-focus-img" },
+                    React.createElement(CatalogImage, { key: sel.p.id, product: sel.p, eager: true, full: true, className: "w-full h-full object-cover" }))),
+            React.createElement("div", { key: "card-" + sel.p.id, className: "ls-card font-body", onClick: e => e.stopPropagation() },
+                React.createElement("button", { type: "button", className: "ls-card-x", onClick: () => setFocus(null), "aria-label": t("إغلاق") }, "✕"),
+                React.createElement("p", { className: "ls-card-team" }, sel.label),
+                React.createElement("h3", { className: "ls-card-name font-display" }, sel.p.name),
+                React.createElement("p", { className: "ls-card-price font-display" }, sel.p.price > 0 ? formatPrice(sel.p.price) : "",
+                    sel.p.onOffer && sel.p.oldPrice > sel.p.price && React.createElement("s", null, formatPrice(sel.p.oldPrice))),
+                React.createElement("p", { className: "ls-card-label" }, t("المقاسات المتوفرة")),
+                React.createElement("div", { className: "ls-card-sizes" }, sizesOf(sel.p).map(([s, n]) =>
+                    React.createElement("span", { key: s, className: n > 0 ? "" : "out", dir: "ltr" }, s))),
+                React.createElement("button", { type: "button", className: "ls-card-cta font-display", onClick: () => onOpen(sel.p) }, t("اختر مقاسك وأضف للسلة")),
+                React.createElement("div", { className: "ls-card-nav" },
+                    React.createElement("button", { type: "button", onClick: () => setFocus(i => (i - 1 + flat.length) % flat.length), "aria-label": t("السابق") }, isEnglish ? "‹" : "›"),
+                    React.createElement("span", null, (focus + 1).toLocaleString(isEnglish ? "en-OM" : "ar-OM") + " / " + flat.length.toLocaleString(isEnglish ? "en-OM" : "ar-OM")),
+                    React.createElement("button", { type: "button", onClick: () => setFocus(i => (i + 1) % flat.length), "aria-label": t("التالي") }, isEnglish ? "›" : "‹")))),
+        React.createElement("div", { className: "ls-ticker font-display", "aria-hidden": "true" },
+            React.createElement("div", null, [0, 1, 2, 3].flatMap(k => ticker.map((w, i) => React.createElement("span", { key: k + "-" + i }, w, React.createElement("i", null, "✦")))))));
 }
 /* ============ مودال تفاصيل المنتج + إضافة للسلة ============ */
 function ProductModal({ product, cart, preferredSize, onClose, onAddToCart, onOversize }) {
@@ -1868,20 +1910,20 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
                 className: sectionCover ? "absolute inset-0 bg-cover bg-center" : "absolute inset-0 bg-gradient-to-l from-[#2C332C] via-[#22201E] to-[#22201E]",
                 style: sectionCover ? { backgroundImage: `linear-gradient(rgba(245, 241, 234, .85), rgba(245, 241, 234, .94)), url("${sectionCover}")` } : undefined
             }),
-            React.createElement("div", { className: "relative max-w-5xl mx-auto px-4 py-4 md:py-5 text-center" },
-                React.createElement("p", { className: "font-body text-[#C9A227] text-xs tracking-widest mb-1" }, t(GENDER_TAGLINE[gender] || "")),
-                React.createElement("h1", { className: "font-display font-black text-2xl md:text-3xl text-[#F5F3F0] leading-tight" }, team ? teamLabel(team,isEnglish) : t(shopBySize ? SIZE_SHOP : gender === "رجال" ? (category || gender) : STORE_TAGLINE)),
-                React.createElement("div", { className: "font-body text-xs text-[#A8A29A] mt-1 flex flex-wrap gap-x-5 gap-y-1 justify-center" },
+            React.createElement("div", { className: "relative max-w-5xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-start" },
+                React.createElement("p", { className: "hidden" }, t(GENDER_TAGLINE[gender] || "")),
+                React.createElement("h1", { className: "font-display font-black text-xl md:text-2xl text-[#F5F3F0] leading-tight" }, team ? teamLabel(team,isEnglish) : t(shopBySize ? SIZE_SHOP : gender === "رجال" ? (category || gender) : STORE_TAGLINE)),
+                React.createElement("div", { className: "font-body text-xs text-[#A8A29A] flex flex-wrap gap-x-5 gap-y-1" },
                     React.createElement("a", { href: "https://wa.me/" + STORE_WHATSAPP, target: "_blank", rel: "noreferrer", className: "hover:text-[#F5F3F0]" }, t("\u0648\u0627\u062A\u0633\u0627\u0628: "), React.createElement("span", { dir: "ltr", style: { unicodeBidi: "isolate" } }, "+968 7711 6435"))
                 ),
-                React.createElement("p", { className: "font-body text-xs text-[#A8A29A] mt-0.5" }, t("\u0643\u0644 \u0642\u0637\u0639\u0629 \u0628\u0645\u0642\u0627\u0633\u0627\u062A \u0648\u0623\u0644\u0648\u0627\u0646 \u0645\u062A\u0639\u062F\u062F\u0629\u060C \u0648\u0627\u0644\u0645\u062E\u0632\u0648\u0646 \u0645\u062D\u062F\u062B \u0644\u062D\u0638\u0629 \u0628\u0644\u062D\u0638\u0629")),
+                React.createElement("p", { className: "hidden" }, t("\u0643\u0644 \u0642\u0637\u0639\u0629 \u0628\u0645\u0642\u0627\u0633\u0627\u062A \u0648\u0623\u0644\u0648\u0627\u0646 \u0645\u062A\u0639\u062F\u062F\u0629\u060C \u0648\u0627\u0644\u0645\u062E\u0632\u0648\u0646 \u0645\u062D\u062F\u062B \u0644\u062D\u0638\u0629 \u0628\u0644\u062D\u0638\u0629")),
                 showSizeShortcut && React.createElement("button", {
                     type: "button",
                     onClick: () => {
                         if (showMenSections) chooseMenSection("الكل");
                         setOpenSizeFilter(true);
                     },
-                    className: "mt-3 min-h-12 rounded-full bg-[#F1C64A] px-8 py-3 font-body font-black text-base text-[#22201E] shadow-[0_8px_20px_-8px_rgba(201,162,39,.8)] hover:bg-[#FFDA6B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#F1C64A]"
+                    className: "min-h-11 rounded-full bg-[#F1C64A] px-6 py-2 font-body font-black text-base text-[#22201E] shadow-[0_8px_20px_-8px_rgba(201,162,39,.8)] hover:bg-[#FFDA6B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#F1C64A]"
                 }, t(SIZE_SHOP)))),
         showMenSections
             ? React.createElement("div", { className: "max-w-5xl mx-auto grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 px-4 py-6" },
@@ -1895,7 +1937,7 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
                             backgroundSize: name === "صيفي" ? "cover, 112% auto" : undefined,
                             backgroundPosition: name === "صيفي" ? "center, center 28%" : undefined }
                     }, t(name))))
-            : React.createElement("div", { className: "max-w-5xl mx-auto px-4 py-4 space-y-3" },
+            : React.createElement("div", { className: "ls-cat max-w-5xl mx-auto px-4 py-2" },
             React.createElement("div", { className: "catalog-search flex items-center gap-2 bg-[#2A2724] rounded-xl px-3 py-2.5 ring-1 ring-[#3A3632]" },
                 React.createElement(Search, { size: 18, className: "text-[#8A847B]" }),
                 React.createElement("input", { value: search, onChange: e => setSearch(e.target.value), placeholder: t("\u0627\u0628\u062D\u062B \u0639\u0646 \u0645\u0646\u062A\u062C..."), className: "bg-transparent outline-none text-[#F5F3F0] placeholder-[#7A746C] flex-1 font-body" })),
@@ -1908,7 +1950,7 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
                         React.createElement("option", { key: size, value: size }, size))),
                 selectedSize && React.createElement("button", { type: "button", onClick: () => setSelectedSize(""), className: "min-h-11 px-2 text-sm text-[#E7E3DE] underline" }, t("إلغاء الفلتر")),
                 selectedSize && stockReady && React.createElement("span", { role: "status", className: "text-sm text-[#A8A29A]" }, isEnglish ? `${filtered.length.toLocaleString("en-OM")} results` : `${filtered.length.toLocaleString("ar-OM")} نتيجة`)),
-            React.createElement("div", { className: "pt-4" },
+            React.createElement("div", { className: "pt-2" },
                 filtered.length > 0 && React.createElement(LockerRoom, { key: [gender, category, search, selectedSize].join("|"), products: filtered, onOpen: setOpenProduct }),
                 stockReady && filtered.length === 0 && React.createElement("p", { className: "catalog-empty col-span-full text-center text-[#8A847B] py-12" }, selectedSize ? (isEnglish ? `No products in stock in size ${selectedSize}` : `ما فيه منتجات متوفرة بمقاس ${selectedSize} ضمن النتائج`) : shopBySize ? t("اختر مقاسك عشان تشوف المتوفر") : (category !== "الكل" && !search.trim() && (SECTIONS[gender] || []).some(sc => sc.name === category)) ? t("قريبًا — نجهّز منتجات هذا القسم") : t("\u0645\u0627 \u0641\u064A\u0647 \u0645\u0646\u062A\u062C\u0627\u062A \u0645\u0637\u0627\u0628\u0642\u0629")))),
         openProduct && React.createElement(ProductModal, { product: products.find(p=>p.id===openProduct.id) || openProduct, cart: cart, preferredSize: selectedSize, onClose: () => setOpenProduct(null), onAddToCart: addToCart, onOversize: gender === "رجال" ? () => { setOpenProduct(null); chooseMenSection("الأوفر سايز"); } : null }),
@@ -2433,6 +2475,8 @@ const ENGLISH_LABELS = {
     "انزل للأسفل": "Scroll down",
     "من نحن": "About us",
     "قصتنا": "Our story",
+    "المقاسات المتوفرة": "Available sizes",
+    "اختر مقاسك وأضف للسلة": "Choose your size & add to cart",
     "تشكيلة متنوعة": "More",
     "الأوفر سايز مناسب للأوزان من 90 كيلو وفوق، وقصّته واسعة ومريحة.": "Our oversize fits 90 kg and above, with a loose comfortable cut.",
     "نسخة اللاعبين ما تناسب جسمك": "The player version isn't the right fit for you",
@@ -2689,45 +2733,93 @@ function App() {
 ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App, null));
 </script>
 <style id="ls-locker-css">
-/* غرفة الملابس: جدار فحمي بإضاءة دافئة، علّاقة كروم، قمصان من قدّام وكبيرة */
-.ls-locker{position:relative;container-type:inline-size;overflow:hidden;user-select:none;-webkit-user-select:none;
+/* غرفة الملابس: مشهد كبير، علّاقة كروم، قمصان كل فريق متراكبة، والمختار يطلع قدّام مع بطاقة */
+.ls-cat{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ls-cat>*{flex:1 1 100%;margin:0!important}
+.ls-cat>.catalog-search{flex:1 1 0;min-width:0}
+.ls-cat>.catalog-filter{flex:0 0 auto;gap:8px}
+.ls-cat>.catalog-filter label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.ls-locker{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none;container-type:size;
+  height:clamp(460px,calc(100dvh - 200px),780px);display:flex;flex-direction:column;
   margin-inline:calc((min(100vw - 18px, 1440px) - 100%) / -2);
-  background:radial-gradient(90% 70% at 50% -10%,rgba(255,220,160,.20),transparent 65%),linear-gradient(#2b2724,#191715 85%)}
+  --card:min(60cqh,33cqw);
+  background:radial-gradient(80% 60% at 50% -5%,rgba(255,220,160,.22),transparent 62%),
+    repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 2px,transparent 2px 120px),linear-gradient(#2c2724,#171513 88%)}
 @media (min-width:1100px){.ls-locker{border-radius:24px}}
-.ls-locker-rail{position:absolute;top:58px;left:0;right:0;height:14px;z-index:1;border-radius:7px;
+.ls-locker-rail{position:absolute;top:13cqh;left:0;right:0;height:14px;z-index:1;border-radius:7px;
   background:linear-gradient(#ffffff,#d5d8dc 30%,#8c9096 55%,#5d6166 70%,#c9ccd0);box-shadow:0 10px 16px -6px rgba(0,0,0,.75)}
-.ls-locker-rail::before,.ls-locker-rail::after{content:"";position:absolute;top:-44px;width:12px;height:58px;border-radius:4px;background:linear-gradient(90deg,#55595e,#e7e9ec,#55595e)}
+.ls-locker-rail::before,.ls-locker-rail::after{content:"";position:absolute;bottom:6px;width:12px;height:13cqh;border-radius:4px;background:linear-gradient(90deg,#55595e,#e7e9ec,#55595e)}
 .ls-locker-rail::before{right:2%}.ls-locker-rail::after{left:2%}
-.ls-locker-scroll{position:relative;z-index:2;display:flex;gap:44px;overflow-x:auto;overflow-y:hidden;padding:54px 4cqw 34px;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.ls-locker-scroll{position:relative;z-index:2;flex:1;display:flex;align-items:flex-start;gap:7cqw;overflow-x:auto;overflow-y:hidden;
+  padding:calc(13cqh - 6px) 6cqw 0;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
 .ls-locker-scroll::-webkit-scrollbar{display:none}
 .ls-team{flex:none;position:relative}
-.ls-team-plate{position:absolute;top:-46px;inset-inline-start:6px;z-index:4;display:flex;gap:8px;align-items:center;white-space:nowrap;font-size:13px;font-weight:800;color:#F5F3F0;
-  background:rgba(20,18,16,.85);border:1px solid #C9A227;padding:4px 12px;border-radius:999px;box-shadow:0 4px 10px rgba(0,0,0,.5)}
-.ls-team-plate span{font-size:11px;color:#C9A227}
-.ls-team-row{display:flex;gap:2cqw}
-.ls-hanger{position:relative;flex:none;width:38vw;width:calc(100cqw / 2.5);background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;outline:none;transition:opacity .3s}
-.ls-hanger::before{content:"";position:absolute;inset:-30px -10% 0;background:radial-gradient(60% 50% at 50% 30%,rgba(255,225,170,.16),transparent 70%);pointer-events:none}
-.ls-hook{display:block;width:30px;margin:-14px auto -4px;position:relative;z-index:2}
-.ls-shirt{position:relative;aspect-ratio:1/1;border-radius:16px;overflow:hidden;background:#3a342e;transform-origin:50% 0;
-  box-shadow:0 18px 28px -12px rgba(0,0,0,.8);transition:transform .4s cubic-bezier(.2,.8,.2,1),box-shadow .4s}
+.ls-team-plate{position:absolute;bottom:calc(100% + 14px);inset-inline-start:0;z-index:4;display:flex;gap:8px;align-items:center;white-space:nowrap;font-size:14px;font-weight:800;color:#F5F3F0;
+  background:rgba(20,18,16,.85);border:1px solid #C9A227;padding:5px 14px;border-radius:999px;box-shadow:0 4px 10px rgba(0,0,0,.5)}
+.ls-team-plate span{font-size:12px;color:#C9A227}
+.ls-team-row{display:flex}
+/* القمصان متراكبة: كل قميص يغطي جزء من اللي قبله، مثل الرف الحقيقي */
+.ls-hanger{position:relative;flex:none;width:var(--card);background:none;border:0;padding:0;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent;
+  transition:margin .45s cubic-bezier(.2,.8,.2,1),transform .45s cubic-bezier(.2,.8,.2,1),filter .35s}
+.ls-hanger+.ls-hanger{margin-inline-start:calc(var(--card) * -.58)}
+.ls-hook{display:block;width:30px;margin:0 auto -6px;position:relative;z-index:2}
+.ls-shirt{position:relative;aspect-ratio:1/1;border-radius:14px;overflow:hidden;background:#3a342e;transform-origin:50% 0;
+  box-shadow:-10px 16px 26px -8px rgba(0,0,0,.85);transition:transform .45s cubic-bezier(.2,.8,.2,1),box-shadow .45s}
 .ls-shirt img{width:100%;height:100%;object-fit:cover}
-.ls-tag{display:block;margin-top:10px;text-align:center;white-space:nowrap;font-size:clamp(16px,1.6cqw + 8px,22px);font-weight:900;color:#F1C64A;transition:transform .4s}
+.ls-tag{display:block;margin-top:12px;text-align:center;white-space:nowrap;font-size:clamp(15px,2.4cqh,22px);font-weight:900;color:#F1C64A;opacity:0;transition:opacity .3s}
+.ls-hanger:first-child .ls-tag,.ls-hanger:hover .ls-tag,.ls-hanger:focus-visible .ls-tag{opacity:1}
 @media (hover:hover){
-  .ls-team-row:hover .ls-hanger:not(:hover){opacity:.7}
-  .ls-hanger:hover{z-index:5}
-  .ls-hanger:hover .ls-shirt{transform:scale(1.14);box-shadow:0 30px 40px -12px rgba(0,0,0,.9),0 0 0 2px #C9A227}
-  .ls-hanger:hover .ls-tag{transform:translateY(18px) scale(1.12)}
+  .ls-team-row:hover .ls-hanger:not(:hover){filter:brightness(.6)}
+  .ls-hanger:hover{z-index:20;transform:translateY(-3cqh)}
+  .ls-hanger:hover+.ls-hanger{margin-inline-start:calc(var(--card) * -.12)}
+  .ls-hanger:hover .ls-shirt{transform:scale(1.12);box-shadow:0 30px 44px -10px rgba(0,0,0,.95),0 0 0 2px #C9A227}
 }
-.ls-hanger:active .ls-shirt{transform:scale(1.08)}
-.ls-hanger:focus-visible .ls-shirt{box-shadow:0 0 0 3px #F1C64A}
-.ls-locker-floor{min-height:34px;display:grid;place-items:center;padding:6px 10px;background:linear-gradient(#1a1715,#0f0e0d);border-top:1px solid rgba(201,162,39,.6);position:relative;z-index:1}
-.ls-locker-hint{margin:0;text-align:center;font-size:12px;color:#c9bca8}
-.ls-locker-btn{position:absolute;top:46%;z-index:6;width:46px;height:46px;border-radius:50%;background:rgba(20,18,16,.85);color:#F5F3F0;font-size:24px;line-height:1;border:1px solid #C9A227;display:grid;place-items:center}
-.ls-prev{inset-inline-start:12px}.ls-next{inset-inline-end:12px}
-@media (min-width:640px){.ls-hanger{width:26vw;width:calc(100cqw / 3.6)}}
-@media (min-width:1000px){.ls-hanger{width:17vw;width:calc(100cqw / 5.3)}.ls-locker-rail{top:64px}.ls-locker-scroll{padding-top:60px}}
-@media (max-width:639px){.ls-locker{margin-inline:-16px}.ls-locker-btn{display:none}.ls-locker-scroll{gap:28px}}
-@media (prefers-reduced-motion:reduce){.ls-shirt,.ls-tag,.ls-hanger{transition:none}}
+.ls-hanger:focus-visible{z-index:20}.ls-hanger:focus-visible .ls-shirt{box-shadow:0 0 0 3px #F1C64A}
+.ls-locker-btn{position:absolute;top:44%;z-index:6;width:48px;height:48px;border-radius:50%;background:rgba(20,18,16,.85);color:#F5F3F0;font-size:24px;line-height:1;border:1px solid #C9A227;display:grid;place-items:center}
+.ls-prev{inset-inline-start:14px}.ls-next{inset-inline-end:14px}
+/* الشريط المتحرك تحت */
+.ls-ticker{position:relative;z-index:3;background:#C9A227;color:#22201E;white-space:nowrap;overflow:hidden;font-weight:900;font-size:14px;padding:9px 0}
+.ls-ticker>div{display:inline-block;animation:ls-run 40s linear infinite}
+.ls-ticker span{margin:0 14px}.ls-ticker i{font-style:normal;margin-inline-start:28px}
+@keyframes ls-run{from{transform:translateX(0)}to{transform:translateX(50%)}}
+/* القميص المختار */
+.ls-locker.is-focus .ls-locker-scroll{filter:blur(6px) brightness(.45);pointer-events:none}
+.ls-locker.is-focus .ls-locker-rail{filter:brightness(.5)}
+.ls-focus{position:absolute;inset:0 0 38px;z-index:10;display:flex;align-items:center;justify-content:center;gap:4cqw;padding:3cqh 5cqw}
+.ls-focus-shirt{flex:none;width:min(62cqh,46cqw);animation:ls-in .55s cubic-bezier(.2,.8,.2,1) both;perspective:1200px}
+.ls-hook-big{width:44px;margin-bottom:-8px}
+.ls-focus-img{aspect-ratio:1/1;border-radius:18px;overflow:hidden;background:#3a342e;box-shadow:0 40px 60px -16px rgba(0,0,0,.95),0 0 0 2px #C9A227;
+  transform-origin:50% 0;animation:ls-sway 6s ease-in-out .6s infinite}
+.ls-focus-img img{width:100%;height:100%;object-fit:cover}
+@keyframes ls-in{from{opacity:0;transform:translateY(8cqh) scale(.6)}to{opacity:1;transform:none}}
+@keyframes ls-sway{0%,100%{transform:rotateY(-9deg) rotateZ(.6deg)}50%{transform:rotateY(9deg) rotateZ(-.6deg)}}
+.ls-card{position:relative;width:min(360px,40cqw);background:rgba(28,25,23,.94);border:1px solid #3A3632;border-radius:20px;padding:22px;color:#F5F3F0;
+  box-shadow:0 24px 50px rgba(0,0,0,.6);animation:ls-card .5s .12s cubic-bezier(.2,.8,.2,1) both}
+@keyframes ls-card{from{opacity:0;transform:translateX(-30px)}to{opacity:1;transform:none}}
+.ls-card-x{position:absolute;top:12px;inset-inline-end:12px;width:36px;height:36px;border-radius:50%;background:#2A2724;color:#A8A29A;border:1px solid #3A3632}
+.ls-card-team{margin:0 0 4px;color:#C9A227;font-size:13px;font-weight:700}
+.ls-card-name{margin:0;font-size:clamp(20px,3cqh,28px);font-weight:900;line-height:1.25;padding-inline-end:36px}
+.ls-card-price{margin:10px 0 14px;font-size:26px;font-weight:900;color:#F1C64A}
+.ls-card-price s{margin-inline-start:10px;font-size:15px;color:#8A847B;font-weight:400}
+.ls-card-label{margin:0 0 8px;font-size:12px;color:#A8A29A}
+.ls-card-sizes{display:flex;flex-wrap:wrap;gap:6px}
+.ls-card-sizes span{min-width:42px;text-align:center;padding:6px 8px;border-radius:10px;background:#F5F3F0;color:#22201E;font-weight:800;font-size:13px}
+.ls-card-sizes span.out{background:#2A2724;color:#6B6358;text-decoration:line-through}
+.ls-card-cta{display:block;width:100%;margin-top:18px;min-height:52px;border-radius:14px;background:#F1C64A;color:#22201E;font-weight:900;font-size:16px;border:0}
+.ls-card-nav{display:flex;align-items:center;justify-content:space-between;margin-top:14px;color:#A8A29A;font-size:13px}
+.ls-card-nav button{width:44px;height:44px;border-radius:50%;background:#2A2724;color:#F5F3F0;font-size:22px;border:1px solid #3A3632}
+@media (max-width:639px){
+  .ls-cat{margin-top:0}
+  .ls-locker{margin-inline:-16px;height:clamp(420px,132vw,600px);--card:min(56cqh,72cqw)}
+  .ls-locker-btn{display:none}
+  .ls-focus{flex-direction:column;gap:12px;padding:12px 14px 10px;justify-content:flex-start}
+  .ls-focus-shirt{width:min(36cqh,62cqw)}
+  .ls-card{width:100%;padding:16px;border-radius:16px}
+  .ls-card-price{margin:6px 0 10px;font-size:22px}
+  .ls-card-cta{margin-top:12px;min-height:48px}
+  .ls-card-nav{margin-top:10px}
+}
+@media (prefers-reduced-motion:reduce){.ls-shirt,.ls-hanger,.ls-tag{transition:none}.ls-ticker>div,.ls-focus-img,.ls-focus-shirt,.ls-card{animation:none}}
 </style>
 
 </body>
