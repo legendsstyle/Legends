@@ -1297,6 +1297,79 @@ function LockerRoom({ products, onOpen, paused = false }) {
         React.createElement("div", { className: "ls-ticker font-display", "aria-hidden": "true" },
             React.createElement("div", null, [0, 1, 2, 3].flatMap(k => ticker.map((w, i) => React.createElement("span", { key: k + "-" + i }, w, React.createElement("i", null, "✦")))))));
 }
+/* ============ عدّاد الزوار ============
+   كل جهاز ينحسب مرة وحدة باليوم (والمنتج والقسم بعد)، بدون أي بيانات شخصية.
+   صاحب المتجر وهو مسجّل دخول ما ينحسب. */
+function visitorDevice() {
+    try {
+        let id = localStorage.getItem("legends-device");
+        if (!id) { id = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)); localStorage.setItem("legends-device", id); }
+        return id;
+    } catch { return null; }
+}
+const muscatDay = () => new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 10);
+function trackVisit(kind, ref = "") {
+    try {
+        if (_session) return;
+        const device = visitorDevice(); if (!device) return;
+        const day = muscatDay(), key = kind + "|" + ref;
+        let seen = {}; try { seen = JSON.parse(localStorage.getItem("legends-seen") || "{}"); } catch {}
+        if (seen.day !== day) seen = { day, keys: [] };
+        if (seen.keys.includes(key)) return;
+        seen.keys = [...seen.keys, key].slice(-300);
+        localStorage.setItem("legends-seen", JSON.stringify(seen));
+        fetch(SUPABASE_URL + "/rest/v1/site_visits", {
+            method: "POST", keepalive: true,
+            headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json", Prefer: "return=minimal" },
+            body: JSON.stringify({ device_id: device, kind, ref: String(ref).slice(0, 120) })
+        }).catch(() => {});
+    } catch {}
+}
+setTimeout(() => trackVisit("visit"), 2000);
+
+/* لوحة التحكم ← الزوار */
+function VisitorsAdmin({ products }) {
+    const [data, setData] = useState(null);
+    const [err, setErr] = useState("");
+    const load = () => {
+        setErr("");
+        sbRequest("rpc/site_stats", { method: "POST", body: JSON.stringify({ days: 30 }) })
+            .then(r => r.json()).then(setData)
+            .catch(e => setErr(/site_stats|404|PGRST/.test(String(e && e.message)) ? "عدّاد الزوار يحتاج تشغيل كود الإعداد في Supabase مرة وحدة." : "تعذّر تحميل الأرقام، جرّب تحدّث الصفحة."));
+    };
+    useEffect(load, []);
+    const name = id => (products.find(p => p.id === id) || {}).name || "منتج محذوف";
+    const card = (label, n) => React.createElement("div", { className: "rounded-2xl bg-[#2A2724] ring-1 ring-[#3A3632] p-4" },
+        React.createElement("p", { className: "text-xs text-[#A8A29A]" }, label),
+        React.createElement("p", { className: "font-display font-black text-3xl text-[#F1C64A] mt-1" }, Number(n || 0).toLocaleString("ar-OM")));
+    if (err) return React.createElement("div", { className: "rounded-xl bg-[#3E3312] text-[#F1C64A] p-4 text-sm font-body" }, err);
+    if (!data) return React.createElement("p", { className: "text-sm text-[#A8A29A] font-body" }, "جاري تحميل الأرقام…");
+    const daily = data.daily || [], max = Math.max(1, ...daily.map(d => d.n));
+    const list = (title, rows, label) => React.createElement("div", { className: "rounded-2xl bg-[#2A2724] ring-1 ring-[#3A3632] p-4" },
+        React.createElement("h3", { className: "font-display font-bold mb-3" }, title),
+        rows.length ? React.createElement("ol", { className: "space-y-2" }, rows.map((r, i) => React.createElement("li", { key: r.ref + i, className: "flex items-center justify-between gap-3 text-sm" },
+            React.createElement("span", { className: "truncate text-[#E7E3DE]" }, (i + 1) + ". " + label(r.ref)),
+            React.createElement("span", { className: "shrink-0 font-bold text-[#F1C64A]" }, r.n.toLocaleString("ar-OM")))))
+            : React.createElement("p", { className: "text-sm text-[#8A847B]" }, "ما فيه بيانات بعد."));
+    return React.createElement("div", { className: "space-y-4 font-body text-[#F5F3F0]" },
+        React.createElement("div", { className: "flex items-center justify-between" },
+            React.createElement("h2", { className: "font-display font-bold text-lg" }, "الزوار"),
+            React.createElement("button", { type: "button", onClick: load, className: "text-sm text-[#F1C64A]" }, "تحديث")),
+        React.createElement("div", { className: "grid grid-cols-2 md:grid-cols-4 gap-3" },
+            card("اليوم", data.today), card("أمس", data.yesterday), card("آخر 7 أيام", data.week), card("آخر 30 يوم", data.month)),
+        React.createElement("div", { className: "rounded-2xl bg-[#2A2724] ring-1 ring-[#3A3632] p-4" },
+            React.createElement("h3", { className: "font-display font-bold mb-3" }, "الزوار كل يوم (آخر 30 يوم)"),
+            React.createElement("div", { className: "flex items-end gap-[3px] h-40", dir: "ltr" }, daily.map(d => React.createElement("div", {
+                key: d.day, title: d.day + ": " + d.n, className: "flex-1 min-w-0 rounded-t bg-[#C9A227]",
+                style: { height: Math.max(2, d.n / max * 100) + "%", opacity: d.n ? 1 : .25 } }))),
+            React.createElement("div", { className: "flex justify-between text-[11px] text-[#8A847B] mt-2", dir: "ltr" },
+                React.createElement("span", null, daily[0] && daily[0].day), React.createElement("span", null, "اليوم"))),
+        React.createElement("div", { className: "grid md:grid-cols-2 gap-3" },
+            list("أكثر المنتجات مشاهدة (آخر 7 أيام)", data.products || [], name),
+            list("أكثر الأقسام زيارة (آخر 7 أيام)", data.sections || [], r => r)),
+        React.createElement("p", { className: "text-xs text-[#8A847B]" }, "كل جهاز ينحسب زائر واحد في اليوم. زياراتك وأنت مسجّل دخول ما تنحسب."));
+}
+
 /* ============ مودال تفاصيل المنتج + إضافة للسلة ============ */
 /* صورة القميص في النافذة: تطلع فوراً بالصورة الصغيرة (محمّلة أصلاً من الرف)، وبعدين تتبدّل بالكبيرة بهدوء أول ما تجهز */
 function ModalShirtImage({ product }) {
@@ -1327,6 +1400,7 @@ function ProductModal({ product, cart, preferredSize, onClose, onAddToCart, onOv
     const [chartOpen, setChartOpen] = useState(false);
     const [chartError, setChartError] = useState(false);
     useEffect(() => { setQty(1); }, [size, color]);
+    useEffect(() => { trackVisit("product", product.id); }, [product.id]);
     // مثل فيديو العرض: الخلفية ضبابية، والقميص كبير ومعلّق، وجنبه مربع التفاصيل
     return (React.createElement("div", { className: "ls-pm-overlay fixed inset-0 z-50 flex items-center justify-center p-4", onClick: onClose },
         React.createElement("div", { className: "ls-pm" },
@@ -1863,6 +1937,7 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
     const showMenSections = gender === "رجال" && category === null;
     const sectionCover = gender === "رجال" && category !== "الكل" && MEN_SECTION_COVERS[category];
     const chooseMenSection = (section) => {
+        trackVisit("section", section);
         setCategory(section);
         setSearch("");
         setSelectedSize("");
@@ -2326,13 +2401,14 @@ function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts
                     React.createElement("button", { onClick: onExit, className: "text-sm text-[#A8A29A] flex items-center gap-1 whitespace-nowrap" },
                         React.createElement(ChevronLeft, { size: 16 }),
                         " \u0631\u062C\u0648\u0639 \u0644\u0644\u0645\u062A\u062C\u0631"))),
-            React.createElement("div", { className: "max-w-5xl mx-auto px-4 flex flex-wrap gap-1 pb-2" }, [["overview", "نظرة عامة", LayoutGrid], ["products", "المنتجات", Package], ["orders", "الطلبات", ClipboardList], ["teams", "مراجعة الفرق", LayoutGrid], ["customers", "صور الزبائن", Plus]].map(([id, label, Icon]) => (React.createElement("button", { key: id, onClick: () => setTab(id), className: `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-bold ${tab === id ? "bg-[#F5F3F0] text-[#22201E]" : "text-[#A8A29A]"}` },
+            React.createElement("div", { className: "max-w-5xl mx-auto px-4 flex flex-wrap gap-1 pb-2" }, [["overview", "نظرة عامة", LayoutGrid], ["products", "المنتجات", Package], ["orders", "الطلبات", ClipboardList], ["teams", "مراجعة الفرق", LayoutGrid], ["customers", "صور الزبائن", Plus], ["visitors", "الزوار", LayoutGrid]].map(([id, label, Icon]) => (React.createElement("button", { key: id, onClick: () => setTab(id), className: `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-bold ${tab === id ? "bg-[#F5F3F0] text-[#22201E]" : "text-[#A8A29A]"}` },
                 React.createElement(Icon, { size: 14 }),
                 " ",
                 label))))),
         React.createElement("div", { className: "max-w-5xl mx-auto px-4 py-6" },
             tab === "teams" && React.createElement(TeamAudit,{products,saveProducts}),
             tab === "customers" && React.createElement(CustomerPhotosAdmin, null),
+            tab === "visitors" && React.createElement(VisitorsAdmin, { products }),
             tab === "overview" && (React.createElement("div", { className: "space-y-6" },
                 React.createElement("div", { className: "grid grid-cols-2 md:grid-cols-4 gap-3" },
                     React.createElement("div", { className: "bg-[#2A2724] rounded-xl p-4 ring-1 ring-[#3A3632]" },
