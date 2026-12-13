@@ -930,21 +930,33 @@ const SIZE_CHARTS = {
         rows: [["S",[155,170],[55,65]],["M",[165,175],[60,75]],["L",[170,185],[70,85]],["XL",[180,195],[80,100]],["2XL",[195,210],[95,115]]]
     },
     "legends-kids-tracksuit.webp": {
-        fields: ["childHeight"],
+        fields: ["height"],
         rows: [["10",[115,125]],["12",[125,135]],["14",[135,145]],["16",[145,155]],["18",[155,165]]]
     }
 };
+// Compare garment measurements to the training chart, which has both body
+// ranges and garment measurements. The resulting size is an estimate.
+const TRAINING_SHIRT_DIMENSIONS = [[50,70],[52,72],[55,74],[57,76],[58,78]];
+const GARMENT_CHARTS = {
+    "legends-player-version.webp": [["XS",45,67],["S",47,69],["M",49,71],["L",51,73],["XL",53,75],["2XL",55,77],["3XL",57,79],["4XL",59,80],["5XL",61,81]],
+    "legends-player-long-sleeve-size-chart.webp": [["S",47,70],["M",49,72],["L",51,74],["XL",53,76],["2XL",55,78]],
+    "legends-adidas-short-set-illustrated.webp": [["S",48,70],["M",50,72],["L",52,74],["XL",54,76],["2XL",56,78],["3XL",58,80],["4XL",60,82]]
+};
 const SIZE_FIELDS = {
     height: ["الطول", "سم", "175"],
-    weight: ["الوزن", "كجم", "75"],
-    childHeight: ["طول الطفل", "سم", "130"]
+    weight: ["الوزن", "كجم", "75"]
 };
 
 function sizeChartFor(product) {
     try {
         const url = new URL(product.sizeChartUrl);
         if (!["legends-style.com", "www.legends-style.com"].includes(url.hostname)) return null;
-        return Object.hasOwn(SIZE_CHARTS, url.pathname.slice(1)) ? SIZE_CHARTS[url.pathname.slice(1)] : null;
+        const file = url.pathname.slice(1);
+        if (Object.hasOwn(SIZE_CHARTS, file)) return SIZE_CHARTS[file];
+        if (Object.hasOwn(GARMENT_CHARTS, file)) {
+            return { fields: ["height", "weight"], garments: GARMENT_CHARTS[file] };
+        }
+        return null;
     } catch { return null; }
 }
 
@@ -956,8 +968,25 @@ function readSizeMeasure(value) {
 }
 
 function recommendSizeRows(chart, values) {
-    return chart.rows.filter(([, ...ranges]) =>
+    if (!chart) return [];
+    if (chart.rows) return chart.rows.filter(([, ...ranges]) =>
         ranges.every(([min, max], i) => values[i] >= min && values[i] <= max));
+
+    const [height, weight] = values;
+    const reference = SIZE_CHARTS["legends-short-training-set.webp"].rows;
+    const first = reference[0];
+    const last = reference[reference.length - 1];
+    if (height < first[1][0] || height > last[1][1] || weight < first[2][0] || weight > last[2][1]) return [];
+
+    const rangeDistance = (value, [min, max]) => Math.max(min - value, value - max, 0);
+    const referenceScores = reference.map(([, heightRange, weightRange]) =>
+        rangeDistance(height, heightRange) / 5 + rangeDistance(weight, weightRange) / 5);
+    const index = referenceScores.lastIndexOf(Math.min(...referenceScores));
+    const [width, length] = TRAINING_SHIRT_DIMENSIONS[index];
+    const candidates = chart.garments.filter(([, candidateWidth]) => candidateWidth >= width);
+    const score = ([, candidateWidth, candidateLength]) => 2 * (candidateWidth - width) + Math.abs(candidateLength - length);
+    candidates.sort((a, b) => score(a) - score(b));
+    return candidates.length ? [candidates[0]] : [];
 }
 
 function SizeHelper({ product, sizes, current, onPick }) {
@@ -979,7 +1008,7 @@ function SizeHelper({ product, sizes, current, onPick }) {
     const h = React.createElement;
     const link = h("a", { href: "https://wa.me/" + STORE_WHATSAPP, target: "_blank", rel: "noreferrer", className: "text-[#F1C64A] underline" },
         shopText("راسلنا واتساب ونساعدك تختار", "Ask us on WhatsApp"));
-    const values = chart?.fields.map(key => readSizeMeasure(measurements[key])) || [];
+    const values = Object.keys(SIZE_FIELDS).map(key => readSizeMeasure(measurements[key]));
     const complete = values.length > 0 && values.every(value => value > 0);
     const matches = complete ? recommendSizeRows(chart, values) : [];
     return h("div", { className: "mt-3" },
@@ -987,10 +1016,10 @@ function SizeHelper({ product, sizes, current, onPick }) {
             className: "w-full rounded-xl border border-[#C9A227]/60 py-2.5 text-sm font-bold text-[#F1C64A] hover:bg-[#C9A227]/10" },
             t(open ? "إخفاء مساعد المقاس" : "وش مقاسي؟ ساعدني أختار")),
         open && h("div", { className: "mt-3 rounded-xl bg-[#22201E] p-3 space-y-3 ring-1 ring-[#3A3632]" },
-            chart ? h(React.Fragment, null,
-                h("div", { className: "grid grid-cols-2 gap-2" }, chart.fields.map(key => {
+            h(React.Fragment, null,
+                h("div", { className: "grid grid-cols-2 gap-2" }, Object.keys(SIZE_FIELDS).map(key => {
                     const [label, unit, placeholder] = SIZE_FIELDS[key];
-                    const english = { height: "Height", weight: "Weight", childHeight: "Child’s height" };
+                    const english = { height: "Height", weight: "Weight" };
                     return h("label", { key, className: "block min-w-0" },
                         h("span", { className: "mb-1 block text-xs text-[#C4BDB4]" }, shopText(label, english[key]) + " (" + t(unit) + ")"),
                         h("input", { inputMode: "decimal", value: measurements[key] || "", placeholder,
@@ -998,12 +1027,16 @@ function SizeHelper({ product, sizes, current, onPick }) {
                 })),
                 complete && h("div", { role: "status", className: "space-y-2 text-sm text-[#E7E3DE]" },
                     matches.length ? h(React.Fragment, null,
-                        h("p", null, shopText("المقاسات المطابقة لجدول المنتج", "Sizes that match the product chart")),
+                        h("p", null, chart.garments
+                            ? shopText("مقاس تقديري من جدول القطعة وطولك ووزنك", "Estimated size from your height, weight and the garment chart")
+                            : shopText(chart.fields.length === 1 ? "المقاس حسب طول الطفل في الجدول" : "المقاسات المطابقة لجدول المنتج",
+                                chart.fields.length === 1 ? "Size based on the child’s height in the chart" : "Sizes that match the product chart")),
                         ...matches.map(([label, ...details]) => {
                             const normalized = sizeFilterValue(label);
                             const variant = sizes.find(size => sizeFilterValue(size) === normalized);
                             const available = variant && product.variants.some(v => sizeFilterValue(v.size) === normalized && v.stock > 0);
                             const description = details.map((value, i) => {
+                                if (chart.garments) return value + " " + t("سم");
                                 const unit = SIZE_FIELDS[chart.fields[i]][1];
                                 return value.join("–") + " " + t(unit);
                             }).join(" · ");
@@ -1015,10 +1048,7 @@ function SizeHelper({ product, sizes, current, onPick }) {
                                     : h("button", { type: "button", onClick: () => onPick(variant), className: "rounded bg-[#F1C64A] px-2 py-1 text-xs font-bold text-[#22201E]" }, shopText("اختر " + label, "Choose " + label)))
                                     : h("span", { className: "text-xs text-[#F0A0A0]" }, shopText("غير متوفر", "Unavailable")));
                         }))
-                        : h("p", null, shopText("ما لقينا مقاس يطابق قياساتك في جدول هالمنتج.", "The product chart has no size that matches your measurements."), " ", link)))
-                : h("p", { className: "text-sm text-[#C4BDB4]" },
-                    shopText(product.sizeChartUrl ? "جدول هالمنتج ما فيه طول ووزن. " : "ما عندنا جدول مقاسات لهالمنتج. ",
-                        product.sizeChartUrl ? "This product chart has no body height and weight ranges. " : "This product has no size chart. "), link)));
+                        : h("p", null, shopText("ما قدرنا نحدد مقاس من القياسات المتوفرة لهالمنتج.", "We couldn’t determine a size from the available measurements for this product."), " ", link)))));
 }
 /* صور بطاقات الأقسام: من منتجات كل قسم، وبدون ما يتكرر نفس الفريق في أكثر من بطاقة.
    نبدأ بريال مدريد الكحلي إذا موجود، وبعدين نوزّع الفرق على البطاقات عشان تطلع منوّعة. */
