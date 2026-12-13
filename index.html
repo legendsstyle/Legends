@@ -661,12 +661,12 @@ window.storage = {
 };
 // ===== إنشاء طلب (للزوار): التحقق والخصم وحساب السعر كلها على الخادم =====
 async function placeOrderDB(order) {
-    const res = await sbRequest("rpc/place_order", {
+    const res = await sbRequest(order.walletToken ? "rpc/wallet_place_order" : "rpc/place_order", {
         method: "POST",
         body: JSON.stringify({ p_order: {
             customerName: order.customerName, phone: order.phone, city: order.city, notes: order.notes,
             items: order.items.map(i => ({ productId: i.productId, size: i.size, color: i.color, qty: i.qty }))
-        } })
+        }, ...(order.walletToken ? { p_token: order.walletToken, p_use_balance: order.useBalance } : {}) })
     });
     return res.json();
 }
@@ -1510,25 +1510,130 @@ const ACCOUNT_ERRORS = {
     email_address_invalid: "الإيميل غير صحيح.",
 };
 function accountErrorText(e) { return ACCOUNT_ERRORS[e?.code] || "صار خطأ، جرّب مرة ثانية."; }
+const WALLET_SESSION_KEY = "legends-wallet-session";
+function walletToken() {
+    try { return localStorage.getItem(WALLET_SESSION_KEY); } catch { return null; }
+}
+async function walletRequest(action, body) {
+    const result = await sbRequest("rpc/wallet_" + action, {
+        method: "POST", _anon: true, body: JSON.stringify(body)
+    });
+    return result.json();
+}
+const walletField = "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0]";
+function WalletPanel({ onClose, onAccount }) {
+    const h = React.createElement;
+    const { formatPrice, t } = React.useContext(StoreLanguage);
+    const [profile, setProfile] = useState(null);
+    const [register, setRegister] = useState(false);
+    const [name, setName] = useState("");
+    const [phone, setPhone] = useState("");
+    const [password, setPassword] = useState("");
+    const [busy, setBusy] = useState(Boolean(walletToken()));
+    const [error, setError] = useState("");
+    useEffect(() => {
+        const token = walletToken();
+        if (!token) return;
+        walletRequest("profile", { p_token: token }).then(setProfile)
+            .catch(() => setError("تعذّر تحميل المحفظة."))
+            .finally(() => setBusy(false));
+    }, []);
+    async function submit(event) {
+        event.preventDefault();
+        setBusy(true);
+        setError("");
+        try {
+            const result = await walletRequest("login", {
+                p_phone: phone, p_password: password, p_name: register ? name : null
+            });
+            if (result.error) throw new Error(result.error);
+            localStorage.setItem(WALLET_SESSION_KEY, result.token);
+            setPassword("");
+            setProfile(result);
+            onAccount?.(result);
+            if (onAccount) onClose();
+        } catch (e) { setError(e.message); }
+        finally { setBusy(false); }
+    }
+    async function logout() {
+        setBusy(true);
+        setError("");
+        try {
+            await walletRequest("logout", { p_token: walletToken() });
+            localStorage.removeItem(WALLET_SESSION_KEY);
+            setProfile(null);
+            onAccount?.(null);
+        } catch (e) { setError(e.message); }
+        finally { setBusy(false); }
+    }
+    const input = (label, properties) => h("label", { className: "block space-y-1 text-sm" },
+        h("span", null, t(label)), h("input", { className: walletField, required: true, ...properties }));
+    const button = "rounded-lg bg-[#F5F3F0] px-4 py-2 font-bold text-[#22201E] disabled:opacity-50";
+    return h("div", { className: "fixed inset-0 z-[70] bg-black/70 flex items-center justify-center p-4" },
+        h("section", { role: "dialog", "aria-modal": true, "aria-label": t("محفظتي"), className: "max-w-sm w-full max-h-[90dvh] overflow-auto rounded-2xl bg-[#2A2724] p-5 space-y-4 text-[#F5F3F0]" },
+            h("div", { className: "flex justify-between items-center" },
+                h("h2", { className: "font-bold text-lg" }, t("محفظتي")),
+                h("button", { type: "button", onClick: onClose, "aria-label": t("إغلاق") }, h(X, { size: 20 }))),
+            error && h("p", { role: "alert", className: "text-sm text-[#F2B8B8]" }, error),
+            profile ? h("div", { className: "space-y-3" },
+                h("p", null, profile.name),
+                h("p", { className: "text-xl font-bold text-[#C9A227]" }, formatPrice(Number(profile.balance).toFixed(3))),
+                h("p", { className: "text-sm" }, t("ينضاف ١٠٪ من قيمة المنتجات المدفوعة بعد تسليم الطلب.")),
+                h("button", { type: "button", disabled: busy, onClick: logout, className: button }, t("تسجيل الخروج")))
+            : h("form", { onSubmit: submit, className: "space-y-3" },
+                register && input("الاسم الكامل", { value: name, autoComplete: "name", maxLength: 100, onChange: e => setName(e.target.value) }),
+                input("رقم الجوال", { type: "tel", value: phone, autoComplete: "tel", maxLength: 20, onChange: e => setPhone(e.target.value) }),
+                input("كلمة المرور", { type: "password", value: password, minLength: 8, maxLength: 72, autoComplete: register ? "new-password" : "current-password", onChange: e => setPassword(e.target.value) }),
+                h("button", { type: "submit", className: button, disabled: busy }, t(register ? "إنشاء حساب" : "تسجيل الدخول")),
+                h("button", { type: "button", className: "block underline text-sm", onClick: () => { setRegister(!register); setError(""); } },
+                    t(register ? "عندي حساب" : "إنشاء حساب")))));
+}
+
 function CheckoutModal({ cart, onClose, onSubmit }) {
     const { t, formatPrice } = React.useContext(StoreLanguage);
     const saved = loadSavedCheckout() || {};
     const [form, setForm] = useState({ name: saved.name || "", phone: saved.phone || "", city: saved.city || "", delivery: saved.delivery || "", notes: "" });
     const [saveData, setSaveData] = useState(true);
+    const [account, setAccount] = useState(null);
+    const [showWallet, setShowWallet] = useState(false);
+    const [useBalance, setUseBalance] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
+    const submitLock = useRef(false);
+    const applyWallet = (profile) => {
+        setAccount(profile);
+        setUseBalance(false);
+        if (profile) setForm(current => ({ ...current, name: profile.name, phone: profile.phone, city: profile.city || current.city }));
+    };
+    useEffect(() => {
+        const token = walletToken();
+        if (!token) return;
+        let active = true;
+        walletRequest("profile", { p_token: token }).then(profile => {
+            if (active && profile) applyWallet({ ...profile, token });
+        }).catch(() => {});
+        return () => { active = false; };
+    }, []);
     const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
     const phone = normalizeOmaniPhone(form.phone);
     const validPhone = isValidOmaniPhone(phone);
     const city = form.city.trim();
     const canSubmit = Boolean(form.name.trim() && validPhone && city && form.delivery);
+    const walletCredit = useBalance && account ? Math.min(total, Number(account.balance)) : 0;
     return (React.createElement("div", { className: "fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4", onClick: onClose },
         React.createElement("div", { className: "bg-[#2A2724] rounded-2xl max-w-md w-full ring-1 ring-[#3A3632] font-body", onClick: e => e.stopPropagation() },
             React.createElement("div", { className: "flex items-center justify-between p-4 border-b border-[#3A3632]" },
                 React.createElement("h2", { className: "font-display font-bold text-[#F5F3F0] text-lg" }, t("\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062A\u0648\u0635\u064A\u0644")),
                 React.createElement("button", { onClick: onClose, className: "text-[#A8A29A] hover:text-[#F5F3F0]" },
                     React.createElement(X, { size: 20 }))),
-            React.createElement("div", { className: "p-4 space-y-3" },
+            React.createElement("div", { className: "p-4 space-y-3 max-h-[75dvh] overflow-auto" },
+                showWallet && React.createElement(WalletPanel, { onClose: () => setShowWallet(false), onAccount: applyWallet }),
+                React.createElement("button", { type: "button", onClick: () => setShowWallet(true), className: "text-sm text-[#C9A227] underline" },
+                    t(account ? "محفظتي" : "ادخل محفظتك واكسب ١٠٪")),
+                account && Number(account.balance) > 0 && React.createElement("label", { className: "flex items-center gap-2 text-sm text-[#F5F3F0]" },
+                    React.createElement("input", { type: "checkbox", checked: useBalance, onChange: e => setUseBalance(e.target.checked) }),
+                    t("استخدم رصيدي") + " · " + formatPrice(Number(account.balance).toFixed(3))),
                 React.createElement("input", { placeholder: t("\u0627\u0644\u0627\u0633\u0645 \u0627\u0644\u0643\u0627\u0645\u0644"), value: form.name, onChange: e => setForm({ ...form, name: e.target.value }), className: "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0] placeholder-[#7A746C] outline-none focus:ring-2 ring-[#5A544C]" }),
-                React.createElement("input", { placeholder: t("\u0631\u0642\u0645 \u0627\u0644\u062C\u0648\u0627\u0644"), type: "tel", autoComplete: "tel", value: form.phone, onChange: e => setForm({ ...form, phone: e.target.value }), className: "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0] placeholder-[#7A746C] outline-none focus:ring-2 ring-[#5A544C]" }),
+                React.createElement("input", { placeholder: t("\u0631\u0642\u0645 \u0627\u0644\u062C\u0648\u0627\u0644"), type: "tel", autoComplete: "tel", value: form.phone, readOnly: Boolean(account), onChange: e => setForm({ ...form, phone: e.target.value }), className: "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0] placeholder-[#7A746C] outline-none focus:ring-2 ring-[#5A544C]" }),
                 React.createElement("input", { placeholder: t("\u0627\u0644\u0645\u062F\u064A\u0646\u0629 / \u0627\u0644\u0639\u0646\u0648\u0627\u0646"), value: form.city, onChange: e => setForm({ ...form, city: e.target.value }), className: "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0] placeholder-[#7A746C] outline-none focus:ring-2 ring-[#5A544C]" }),
                 form.phone.trim() && !validPhone && React.createElement("p", { className: "text-sm text-[#F2B8B8]" }, t("أدخل رقم جوال عُماني صحيح من ٨ أرقام، ويمكنك إضافة ‎+968.")),
                 !city && React.createElement("p", { className: "text-xs text-[#C4BDB4]" }, t("المدينة أو العنوان مطلوب لإتمام الطلب.")),
@@ -1545,13 +1650,21 @@ function CheckoutModal({ cart, onClose, onSubmit }) {
                 React.createElement("textarea", { placeholder: t("\u0645\u0644\u0627\u062D\u0638\u0627\u062A (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)"), value: form.notes, onChange: e => setForm({ ...form, notes: e.target.value }), rows: 2, className: "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0] placeholder-[#7A746C] outline-none focus:ring-2 ring-[#5A544C]" }),
                 React.createElement("div", { className: "flex items-center justify-between font-display font-bold pt-2" },
                     React.createElement("span", { className: "text-[#C4BDB4]" }, t("\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A")),
-                    React.createElement("span", { className: "text-[#C9A227] text-lg" }, formatPrice(total))),
+                    React.createElement("span", { className: "text-[#C9A227] text-lg" }, formatPrice((total - walletCredit).toFixed(3)))),
                 React.createElement("label", { className: "flex items-center gap-2 text-sm text-[#C4BDB4]" },
                     React.createElement("input", { type: "checkbox", checked: saveData, onChange: e => setSaveData(e.target.checked), className: "w-4 h-4 accent-[#C9A227]" }),
                     t("احفظ بياناتي على هذا الجهاز للطلبات الجاية")),
-                React.createElement("button", { disabled: !canSubmit, onClick: () => {
-                    saveCheckout(saveData ? { name: form.name.trim(), phone, city, delivery: form.delivery } : null);
-                    onSubmit({ ...form, name: form.name.trim(), phone, city });
+                React.createElement("button", { disabled: !canSubmit || submitting, onClick: async () => {
+                    if (submitLock.current) return;
+                    submitLock.current = true;
+                    setSubmitting(true);
+                    try {
+                        saveCheckout(saveData ? { name: form.name.trim(), phone, city, delivery: form.delivery } : null);
+                        await onSubmit({ ...form, name: form.name.trim(), phone, city, walletToken: account?.token, useBalance });
+                    } finally {
+                        submitLock.current = false;
+                        setSubmitting(false);
+                    }
                 }, className: "w-full py-3 rounded-xl bg-[#F5F3F0] hover:bg-white disabled:bg-[#332F2B] disabled:text-[#8A847B] text-[#22201E] font-display font-bold" }, t("\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0637\u0644\u0628"))))));
 }
 /* ============ تأكيد الطلب ============ */
@@ -1570,6 +1683,7 @@ function OrderSuccessModal({ order, onClose }) {
         ...order.items.map(item =>
             `${item.name} | المقاس: ${item.size} | الخيار: ${item.color ?? "عادي"} | الكمية: ${item.qty}`),
         "",
+        ...(Number(order.walletUsed) > 0 ? [`رصيد مستخدم: ${Number(order.walletUsed).toFixed(3)} ر.ع`] : []),
         `*إجمالي الطلب: ${Number(order.total).toFixed(3)} ر.ع.*`,
     ].join("\n"));
     return (React.createElement("div", { className: "fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4" },
@@ -2020,6 +2134,8 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
         const order = {
             id: genId("order"),
             customerName: form.name,
+            walletToken: form.walletToken,
+            useBalance: form.useBalance,
             phone: form.phone,
             city: form.city,
             notes: [`توصيل للمكتب / للمنزل: ${form.delivery}`, form.notes.trim()]
@@ -2782,6 +2898,7 @@ const ENGLISH_LABELS = {
 const StoreLanguage = React.createContext(null);
 
 function App() {
+    const [showWallet, setShowWallet] = useState(false);
     const [language, setLanguage] = useState(() => {
         try { return localStorage.getItem("legends-language") === "en" ? "en" : "ar"; }
         catch { return "ar"; }
@@ -2889,6 +3006,9 @@ function App() {
             React.createElement("div", { className: "font-bold mb-1" }, "لم يتم الحفظ في قاعدة البيانات"),
             React.createElement("div", { className: "text-xs opacity-90 break-words" }, saveError),
             React.createElement("button", { onClick: () => setSaveError(null), className: "mt-3 text-xs bg-red-900 hover:bg-red-800 rounded-lg px-3 py-1.5" }, "إغلاق")),
+        !adminRoute && React.createElement("div", { className: "bg-[#22201E] text-[#F5F3F0] px-4 py-2 text-center text-sm" },
+            React.createElement("button", { type: "button", onClick: () => setShowWallet(true), className: "font-bold text-[#E2C363]" }, t("محفظتي"))),
+        !adminRoute && showWallet && React.createElement(WalletPanel, { onClose: () => setShowWallet(false) }),
         adminRoute && !isOwner
             ? React.createElement(OwnerLogin, { checking: checkingOwner, onSignedIn: handleOwnerSignedIn, onBack: goToStore })
             : view === "store"
