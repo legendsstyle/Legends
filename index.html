@@ -919,208 +919,138 @@ function ProductCard({ product, onOpen }) {
                 ? React.createElement("span", { className: "font-display font-black text-[#C9A227] text-lg sm:text-xl whitespace-nowrap" }, formatPrice(product.price), sale && React.createElement("span", { className: "mr-2 text-sm text-[#8A847B] line-through font-body font-normal" }, formatPrice(product.oldPrice)))
                 : React.createElement("span", { className: "font-body text-xs text-[#F0A0A0]" }, t("\u0627\u0644\u0633\u0639\u0631 \u063A\u064A\u0631 \u0645\u062D\u062F\u062F")))));
 }
-/* ============ «وش مقاسي؟» — مبني على جداول مقاسات المتجر ============
-   كل جدول هنا منقول من جداول Legends Store (بالسنتيمتر والكيلو).
-   - الجداول اللي فيها طول ووزن الجسم: نستخدمها مباشرة.
-   - جداول نسخة اللاعبين (قياسات القميص فقط): نحسب عرض الصدر المناسب لجسمك من جدول طقم التدريب
-     القصير، ونختار أصغر مقاس عرض صدره يكفي.
-   لتعديل أي رقم: غيّره في SIZE_CHARTS فقط. */
+/* Match the chart attached to the product. Rows follow the published chart images. */
 const SIZE_CHARTS = {
-    // قميص نسخة اللاعبين (أكمام قصيرة): عرض الصدر وطول القميص
-    playerShort: { title: "قميص نسخة اللاعبين", sizes: ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"],
-        chest: [45, 47, 49, 51, 53, 55, 57, 59, 61], length: [67, 69, 71, 73, 75, 77, 79, 80, 81] },
-    // قميص نسخة اللاعبين أكمام طويلة
-    playerLong: { title: "قميص نسخة اللاعبين أكمام طويلة", sizes: ["S", "M", "L", "XL", "2XL"],
-        chest: [47, 49, 51, 53, 55], length: [70, 72, 74, 76, 78] },
-    // طقم تدريب قصير: فيه طول الجسم والوزن (الحد الأعلى لكل مقاس، والتداخل مقسوم بالنص)
-    trainingShort: { title: "طقم تدريب قصير", sizes: ["S", "M", "L", "XL", "2XL"],
-        weight: [60, 75, 85, 92.5, 999], height: [170, 175, 180, 185, 999], maxWeight: 100, maxHeight: 195,
-        chest: [50, 52, 55, 57, 58], length: [70, 72, 74, 76, 78] },
-    // طقم كبار بسحاب نصفي (طقم تدريب طويل)
-    tracksuit: { title: "طقم كبار بسحاب نصفي", sizes: ["S", "M", "L", "XL", "2XL"],
-        weight: [62.5, 72.5, 82.5, 97.5, 999], height: [167.5, 172.5, 182.5, 195, 999], maxWeight: 115, maxHeight: 210,
-        chestRound: [102, 106, 110, 114, 118], length: [68, 70, 72, 74, 76] },
-    // طقم تدريب أطفال طويل: طول الطفل (الحد الأعلى لكل مقاس)
-    kidsTracksuit: { title: "طقم تدريب أطفال طويل", sizes: ["10", "12", "14", "16", "18"],
-        height: [125, 135, 145, 155, 999], maxHeight: 165, chest: [40, 42, 44, 46, 48], length: [55, 57.5, 60, 62.5, 65], pantsLength: [78, 80, 83, 86, 89] },
-    // بنطلون طويل: محيط الخصر وطول البنطلون
-    pants: { title: "بنطلون طويل", sizes: ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL"],
-        waist: [90, 94, 98, 102, 106, 110, 114, 118], length: [94, 96.5, 99, 101.5, 104, 106.5, 109, 111.5] }
+    "legends-player-version.webp": {
+        fields: ["chest", "shirtLength"],
+        rows: [["XS",45,67],["S",47,69],["M",49,71],["L",51,73],["XL",53,75],["2XL",55,77],["3XL",57,79],["4XL",59,80],["5XL",61,81]]
+    },
+    "legends-player-long-sleeve-size-chart.webp": {
+        fields: ["chest", "shirtLength"],
+        rows: [["S",47,70],["M",49,72],["L",51,74],["XL",53,76],["2XL",55,78]]
+    },
+    "legends-adidas-short-set-illustrated.webp": {
+        fields: ["chest", "shirtLength"],
+        rows: [["S",48,70],["M",50,72],["L",52,74],["XL",54,76],["2XL",56,78],["3XL",58,80],["4XL",60,82]]
+    },
+    "legends-short-training-set.webp": {
+        fields: ["height", "weight"], body: true,
+        rows: [["S",[165,170],[45,60]],["M",[170,175],[60,75]],["L",[175,180],[75,85]],["XL",[180,185],[85,95]],["2XL",[185,195],[90,100]]]
+    },
+    "legends-adult-half-zip-set.webp": {
+        fields: ["height", "weight"], body: true,
+        rows: [["S",[155,170],[55,65]],["M",[165,175],[60,75]],["L",[170,185],[70,85]],["XL",[180,195],[80,100]],["2XL",[195,210],[95,115]]]
+    },
+    "legends-kids-tracksuit.webp": {
+        fields: ["childHeight"], body: true,
+        rows: [["10",[115,125]],["12",[125,135]],["14",[135,145]],["16",[145,155]],["18",[155,165]]]
+    }
 };
-// الأصناف اللي ما وصلنا جدولها بعد: تقدير عام
-const SIZE_GUIDE = {
-    men:   { sizes: ["S", "M", "L", "XL", "XXL", "3XL", "4XL"], weight: [62, 72, 82, 92, 102, 115, 999], height: [170, 176, 182, 188, 192, 196, 999] },
-    women: { sizes: ["S", "M", "L", "XL", "XXL", "3XL"], weight: [55, 63, 72, 82, 92, 999], height: [160, 166, 172, 178, 184, 999] },
-    kids:  { sizes: ["20", "22", "24", "26", "28"], height: [125, 135, 145, 155, 999] },
-    shoes: { sizes: ["39", "40", "41", "42", "43", "44"], foot: [24.5, 25.2, 26, 26.7, 27.5, 999] }
+const PANTS_CHART = {
+    fields: ["waist", "pantsLength"],
+    rows: [["XS",90,94],["S",94,96.5],["M",98,99],["L",102,101.5],["XL",106,104],["2XL",110,106.5],["3XL",114,109],["4XL",118,111.5]]
 };
-const FIT_KEY = "legends-fit";
-const bandIndex = (value, limits) => { const i = limits.findIndex(max => value <= max); return i < 0 ? limits.length - 1 : i; };
-const clampIndex = (i, list) => Math.max(0, Math.min(list.length - 1, i));
+SIZE_CHARTS["legends-track-pants-red-kit.webp"] = PANTS_CHART;
+SIZE_CHARTS["legends-track-pants-white-kit.webp"] = PANTS_CHART;
+
+const SIZE_FIELDS = {
+    height: ["الطول", "سم", "175"],
+    weight: ["الوزن", "كجم", "75"],
+    childHeight: ["طول الطفل", "سم", "130"],
+    chest: ["عرض القميص عند الصدر", "سم", "51"],
+    shirtLength: ["طول القميص", "سم", "73"],
+    waist: ["محيط خصر البنطلون", "سم", "98"],
+    pantsLength: ["طول البنطلون", "سم", "99"]
+};
+
 function sizeChartFor(product) {
-    const c = String(product.category || ""), n = String(product.name || "");
-    const vs = product.variants.map(v => sizeFilterValue(v.size));
-    if (genderOf(c) === "أطفال" && vs.length && vs.every(x => /^(10|12|14|16|18)$/.test(x))) return "kidsTracksuit";
-    if (/بنطلون|بنطرون/.test(n)) return "pants";
-    if (c === "أطقم تدريب قصيرة") return "trainingShort";
-    if (c === "أطقم تدريب طويلة") return "tracksuit";
-    if (c === "قمصان أكمام طويلة" || c === "أكمام طويلة" || ((c.includes("نسخة اللاعبين") || c === "نسخة خاصة") && /أكمام طويلة|كم طويل/.test(n))) return "playerLong";
-    if (c.includes("نسخة اللاعبين") || LEGACY_PLAYER_CATEGORIES.includes(c) || c === "نسخة خاصة" || c === "صيفي") return "playerShort";
-    return null;
+    try {
+        const url = new URL(product.sizeChartUrl);
+        if (!["legends-style.com", "www.legends-style.com"].includes(url.hostname)) return null;
+        return Object.hasOwn(SIZE_CHARTS, url.pathname.slice(1)) ? SIZE_CHARTS[url.pathname.slice(1)] : null;
+    } catch { return null; }
 }
-function sizeGuideKind(product) {
-    const chartKey = sizeChartFor(product);
-    if (chartKey === "kidsTracksuit") return "kids";
-    if (chartKey) return "men";
-    const sizes = product.variants.map(v => sizeFilterValue(v.size));
-    if (sizes.length && sizes.every(x => /^(39|40|41|42|43|44)$/.test(x))) return "shoes";
-    if (genderOf(product.category) === "أطفال" || (sizes.length && sizes.every(x => /^(20|22|24|26|28)$/.test(x)))) return "kids";
-    if (genderOf(product.category) === "نساء") return "women";
-    return "men";
+
+function readSizeMeasure(value) {
+    const number = String(value || "").trim()
+        .replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15))
+        .replace(/[٫,]/g, ".");
+    return /^\d+(?:\.\d+)?$/.test(number) ? Number(number) : 0;
 }
-const isOversize = product => { const c = String(product.category || ""); return c.includes("أوفر") || c === "نسخة الجماهير"; };
-// مقاسك في طقم التدريب القصير (رقم ترتيبه) حسب الوزن والطول — مرجع الجسم لكل الحسابات
-function bodyIndex(chart, m) {
-    const w = bandIndex(m.weight, chart.weight), h = bandIndex(m.height, chart.height);
-    return Math.max(w, h - 1);
+
+function recommendSizeRows(chart, values) {
+    if (chart.body) return chart.rows.filter(([, ...ranges]) =>
+        ranges.every(([min, max], i) => values[i] >= min && values[i] <= max));
+    // Compare with a garment the customer already likes. Never suggest a smaller width or waist.
+    return chart.rows.filter(([, width, length]) =>
+        width >= values[0] && width - values[0] <= 3 && Math.abs(length - values[1]) <= 3)
+        .sort((a, b) => (a[1] - values[0] + Math.abs(a[2] - values[1])) -
+            (b[1] - values[0] + Math.abs(b[2] - values[1])));
 }
-// نسخة اللاعبين: أقصى وزن 88 كيلو (فوقه ننصح بالأوفر سايز اللي يبدأ من 90).
-// والأقصر اللي وزنه عالي بالنسبة لطوله (مؤشر كتلة الجسم فوق 26) نقول له إنها بتطلع لاصقة.
-const PLAYER_MAX_WEIGHT = 88;
-const playerSnugWeight = height => Math.round(26 * (height / 100) ** 2);
-// الطول أقصر بمقاسين أو أكثر من المقاس المختار = القطعة بتطلع طويلة عليه
-const tooLong = (chart, m, i) => !!chart.height && bandIndex(m.height, chart.height) <= i - 2;
-function recommendSize(product, m) {
-    const key = sizeChartFor(product), fit = m.fit || "regular";
-    const fitStep = fit === "tight" ? -1 : fit === "loose" ? 1 : 0;
-    if (key === "kidsTracksuit") {
-        if (!(m.height > 80 && m.height < 190)) return null;
-        const chart = SIZE_CHARTS[key], i = bandIndex(m.height, chart.height);
-        return { size: chart.sizes[i], chart: key, i, over: m.height > chart.maxHeight };
-    }
-    if (key) {
-        if (!(m.height > 120 && m.height < 230 && m.weight > 30 && m.weight < 250)) return null;
-        const chart = SIZE_CHARTS[key], ref = SIZE_CHARTS.trainingShort;
-        if (key === "trainingShort" || key === "tracksuit") {
-            const raw = bodyIndex(chart, m) + fitStep, i = clampIndex(raw, chart.sizes);
-            return { size: chart.sizes[i], chart: key, i, over: m.weight > chart.maxWeight || m.height > chart.maxHeight || raw > i, long: tooLong(chart, m, i) };
-        }
-        // نسخة اللاعبين (والصيفي) لاصقة: أقصى وزن 88 كيلو، وللأقصر أقل (طويل ونحيف بس)
-        const isPlayer = key === "playerShort" || key === "playerLong";
-        if (isPlayer && m.weight > PLAYER_MAX_WEIGHT) return { size: null, chart: key, i: -1, tooBigForPlayer: true };
-        // عرض الصدر اللي يناسب جسمك (من جدول طقم التدريب القصير)، ونزيده للأوزان فوق الجدول
-        const r = bodyIndex(ref, m);
-        let target = ref.chest[r] + (m.weight > 100 ? (m.weight - 100) / 5 : 0);
-        if (key === "pants") {
-            const extra = m.weight > ref.maxWeight ? Math.ceil((m.weight - ref.maxWeight) / 10) : 0; // كل 10 كيلو فوق الجدول = مقاس أكبر
-            const raw = r + 1 + fitStep + extra, i = clampIndex(raw, chart.sizes); // S في الطقم = S في البنطلون
-            return { size: chart.sizes[i], chart: key, i, over: raw > i, long: tooLong(ref, m, r) };
-        }
-        // نسخة اللاعبين قصّتها لاصقة ومطاطية، فتحتاج صدر أضيق من طقم التدريب الواسع:
-        // ضيق = أضيق بـ 4 سم، عادي = بـ 2.5 سم، واسع = بـ 1 سم
-        target -= fit === "tight" ? 4 : fit === "loose" ? 1 : 2.5;
-        let i = chart.chest.findIndex(ch => ch >= target), over = false;
-        if (i < 0) { i = chart.sizes.length - 1; over = true; }
-        return { size: chart.sizes[i], chart: key, i, over, long: tooLong(ref, m, r), snug: isPlayer && m.weight > playerSnugWeight(m.height) };
-    }
-    const kind = sizeGuideKind(product), g = SIZE_GUIDE[kind];
-    let i;
-    if (kind === "shoes") { if (!(m.foot > 15 && m.foot < 35)) return null; i = bandIndex(m.foot, g.foot); }
-    else if (kind === "kids") { if (!(m.height > 80 && m.height < 190)) return null; i = bandIndex(m.height, g.height); }
-    else {
-        if (!(m.height > 120 && m.height < 230 && m.weight > 30 && m.weight < 250)) return null;
-        i = Math.max(bandIndex(m.weight, g.weight), bandIndex(m.height, g.height) - 1) + fitStep;
-    }
-    i = clampIndex(i, g.sizes);
-    return { size: g.sizes[i], chart: null, i, long: kind === "men" || kind === "women" ? tooLong(g, m, i) : false };
-}
-function chartDetails(rec) {
-    if (!rec || !rec.chart) return "";
-    const c = SIZE_CHARTS[rec.chart], i = rec.i;
-    if (c.pantsLength) return "عرض الصدر " + c.chest[i] + " سم · طول البلوزة " + c.length[i] + " سم · طول البنطلون " + c.pantsLength[i] + " سم";
-    if (c.chest) return "عرض الصدر " + c.chest[i] + " سم · طول القميص " + c.length[i] + " سم";
-    if (c.chestRound) return "قياس الصدر " + c.chestRound[i] + " سم · طول البلوزة " + c.length[i] + " سم";
-    if (c.waist) return "محيط الخصر " + c.waist[i] + " سم · طول البنطلون " + c.length[i] + " سم";
-    return "";
-}
-function SizeHelper({ product, sizes, current, onPick, onOversize }) {
+
+function SizeHelper({ product, sizes, current, onPick }) {
     const { t, isEnglish } = React.useContext(StoreLanguage);
-    const kind = sizeGuideKind(product), chartKey = sizeChartFor(product);
-    const oversizeItem = isOversize(product) && genderOf(product.category) === "رجال";
+    const chart = sizeChartFor(product);
+    const shopText = (ar, en) => isEnglish ? en : ar;
     const [open, setOpen] = useState(false);
-    const [m, setM] = useState(() => { try { return JSON.parse(localStorage.getItem(FIT_KEY) || "null") || {}; } catch { return {}; } });
-    const set = (k, v) => setM(prev => { const next = { ...prev, [k]: v }; try { localStorage.setItem(FIT_KEY, JSON.stringify(next)); } catch {} return next; });
-    const num = v => Number(String(v || "").replace(/[٠-٩]/g, d => String(d.charCodeAt(0) & 15)).replace(/[٫,]/g, "."));
-    const rec = oversizeItem ? null : recommendSize(product, { height: num(m.height), weight: num(m.weight), foot: num(m.foot), fit: m.fit || "regular" });
-    const size = rec && rec.size;
-    const order = chartKey ? SIZE_CHARTS[chartKey].sizes.map(sizeFilterValue) : isOversize(product) ? ["3XL", "4XL"] : SIZE_GUIDE[kind].sizes.map(sizeFilterValue);
-    const want = size && sizeFilterValue(size);
-    const inStock = sz => product.variants.some(v => sizeFilterValue(v.size) === sz && v.stock > 0);
-    const match = want && sizes.find(s => sizeFilterValue(s) === want);
-    const nearest = want && !rec.over && !(match && inStock(want))
-        ? sizes.filter(s => inStock(sizeFilterValue(s)) && order.includes(sizeFilterValue(s)))
-            .sort((a, b) => Math.abs(order.indexOf(sizeFilterValue(a)) - order.indexOf(want)) - Math.abs(order.indexOf(sizeFilterValue(b)) - order.indexOf(want)))[0]
-        : null;
-    const fit = m.fit || "regular";
-    const input = "w-full rounded-lg bg-[#332F2B] px-3 py-2.5 text-base text-[#F5F3F0] ring-1 ring-[#3A3632] focus:ring-[#C9A227] outline-none";
-    const field = (k, label, unit, ph) => React.createElement("label", { className: "block flex-1 min-w-0" },
-        React.createElement("span", { className: "block text-xs text-[#A8A29A] mb-1" }, t(label) + " (" + t(unit) + ")"),
-        React.createElement("input", { inputMode: "decimal", value: m[k] || "", placeholder: ph, onChange: e => set(k, e.target.value), className: input }));
-    const fitBtn = (v, label) => React.createElement("button", { type: "button", onClick: () => set("fit", v), "aria-pressed": fit === v,
-        className: `flex-1 rounded-lg py-2 text-sm font-bold ${fit === v ? "bg-[#F5F3F0] text-[#22201E]" : "bg-[#332F2B] text-[#E7E3DE]"}` }, t(label));
-    const note = text => React.createElement("p", { className: "text-xs text-[#8A847B] mt-1" }, t(text));
-    const details = chartDetails(rec);
-    // الأوفر سايز: بدون تقدير مقاس لين يوصل جدوله
-    if (oversizeItem) return React.createElement("p", { className: "mt-3 rounded-xl bg-[#22201E] p-3 text-xs text-[#C4BDB4] ring-1 ring-[#3A3632]" },
-        t("الأوفر سايز مناسب للأوزان من 90 كيلو وفوق، وقصّته واسعة ومريحة."));
-    if (rec && rec.tooBigForPlayer) return React.createElement("div", { className: "mt-3" },
-        React.createElement("button", { type: "button", onClick: () => setOpen(o => !o), "aria-expanded": open,
+    const [measurements, setMeasurements] = useState(() => {
+        try { return JSON.parse(localStorage.getItem("legends-chart-measurements") || "null") || {}; }
+        catch { return {}; }
+    });
+    function updateMeasure(key, value) {
+        setMeasurements(previous => {
+            const next = { ...previous, [key]: value };
+            try { localStorage.setItem("legends-chart-measurements", JSON.stringify(next)); } catch {}
+            return next;
+        });
+    }
+    const h = React.createElement;
+    const link = h("a", { href: "https://wa.me/" + STORE_WHATSAPP, target: "_blank", rel: "noreferrer", className: "text-[#F1C64A] underline" },
+        shopText("راسلنا واتساب ونساعدك تختار", "Ask us on WhatsApp"));
+    const values = chart?.fields.map(key => readSizeMeasure(measurements[key])) || [];
+    const complete = values.length > 0 && values.every(value => value > 0);
+    const matches = complete ? recommendSizeRows(chart, values) : [];
+    return h("div", { className: "mt-3" },
+        h("button", { type: "button", onClick: () => setOpen(value => !value), "aria-expanded": open,
             className: "w-full rounded-xl border border-[#C9A227]/60 py-2.5 text-sm font-bold text-[#F1C64A] hover:bg-[#C9A227]/10" },
-            open ? t("إخفاء مساعد المقاس") : t("وش مقاسي؟ ساعدني أختار")),
-        open && React.createElement("div", { className: "mt-3 rounded-xl bg-[#22201E] p-3 space-y-3 ring-1 ring-[#3A3632]" },
-            React.createElement("div", { className: "flex gap-2" }, field("height", "الطول", "سم", "175"), field("weight", "الوزن", "كجم", "75")),
-            React.createElement("div", { role: "status", className: "rounded-lg bg-[#3E3312] p-3" },
-                React.createElement("p", { className: "text-sm text-[#F1C64A] font-bold" }, t("نسخة اللاعبين ما تناسب جسمك")),
-                React.createElement("p", { className: "text-xs text-[#E7E3DE] mt-1" }, t("قصّتها لاصقة على الجسم، وأنسب لوزن أقل. قمصان الأوفر سايز بتكون أريح لك بكثير.")),
-                onOversize
-                    ? React.createElement("button", { type: "button", onClick: onOversize, className: "mt-2 w-full rounded-lg bg-[#F1C64A] px-4 py-2.5 text-sm font-black text-[#22201E]" }, t("شوف قمصان الأوفر سايز ←"))
-                    : note("راسلنا واتساب ونساعدك تختار."))));
-    return React.createElement("div", { className: "mt-3" },
-        React.createElement("button", { type: "button", onClick: () => setOpen(o => !o), "aria-expanded": open,
-            className: "w-full rounded-xl border border-[#C9A227]/60 py-2.5 text-sm font-bold text-[#F1C64A] hover:bg-[#C9A227]/10" },
-            open ? t("إخفاء مساعد المقاس") : t("وش مقاسي؟ ساعدني أختار")),
-        open && React.createElement("div", { className: "mt-3 rounded-xl bg-[#22201E] p-3 space-y-3 ring-1 ring-[#3A3632]" },
-            kind === "shoes"
-                ? React.createElement("div", null, field("foot", "طول القدم", "سم", "26"), note("قِس من الكعب لأطول إصبع وأنت واقف."))
-                : kind === "kids"
-                    ? field("height", "طول الطفل", "سم", "130")
-                    : React.createElement(React.Fragment, null,
-                        React.createElement("div", { className: "flex gap-2" }, field("height", "الطول", "سم", "175"), field("weight", "الوزن", "كجم", "75")),
-                        React.createElement("div", null,
-                            React.createElement("span", { className: "block text-xs text-[#A8A29A] mb-1" }, t("كيف تحب اللبس؟")),
-                            React.createElement("div", { className: "flex gap-2" }, fitBtn("tight", "ضيق"), fitBtn("regular", "عادي"), fitBtn("loose", "واسع")))),
-            rec
-                ? React.createElement("div", { role: "status", className: "rounded-lg bg-[#2A2724] p-3" },
-                    React.createElement("p", { className: "text-sm text-[#E7E3DE]" }, t("ننصحك بمقاس"),
-                        React.createElement("b", { className: "font-display text-xl text-[#F1C64A] mx-2", dir: "ltr" }, size)),
-                    details && React.createElement("p", { className: "text-xs text-[#C4BDB4] mt-1" }, details),
-                    rec.snug && note("قصّتها لاصقة، وبوزنك ممكن تطلع ضيقة شوي على البطن. لو تحب الراحة اختر «واسع»."),
-                    rec.long && !rec.over && React.createElement("p", { className: "text-xs text-[#F1C64A] mt-1" }, t("المقاس محسوب على عرض الصدر فبيكون مريح عليك، بس ممكن القطعة تطلع أطول عليك شوي من العادي.")),
-                    rec.over && (onOversize && !isOversize(product)
-                        ? React.createElement("div", { className: "mt-2 rounded-lg bg-[#3E3312] p-3" },
-                            React.createElement("p", { className: "text-xs text-[#F1C64A]" }, t("هذا أكبر مقاس في هالمنتج وممكن يطلع عليك ضيق. قمصان الأوفر سايز قصّتها أوسع وبتكون مريحة لك أكثر.")),
-                            React.createElement("button", { type: "button", onClick: onOversize, className: "mt-2 w-full rounded-lg bg-[#F1C64A] px-4 py-2.5 text-sm font-black text-[#22201E]" }, t("شوف قمصان الأوفر سايز ←")))
-                        : React.createElement("p", { className: "text-xs text-[#F1C64A] mt-1" }, t("هذا أكبر مقاس في جدول هالمنتج، وممكن يطلع عليك ضيق شوي. راسلنا واتساب قبل الطلب ونتأكد لك."))),
-                    (chartKey === "playerShort" || chartKey === "playerLong") && note("نسخة اللاعبين قصّتها لاصقة، فاخترنا المقاس اللي صدره يناسب جسمك."),
-                    match && inStock(want)
-                        ? (sizeFilterValue(current) === want
-                            ? note("هذا المقاس مختار الحين ✓")
-                            : React.createElement("button", { type: "button", onClick: () => onPick(match), className: "mt-2 rounded-lg bg-[#F1C64A] px-4 py-2 text-sm font-black text-[#22201E]" }, (isEnglish ? "Choose " : "اختر ") + match))
-                        : React.createElement("div", { className: "mt-2" },
-                            React.createElement("p", { className: "text-sm text-[#F0A0A0]" }, isEnglish ? "Size " + size + " isn't available in this item." : "مقاس " + size + " مو متوفر في هذا المنتج."),
-                            nearest && React.createElement("button", { type: "button", onClick: () => onPick(nearest), className: "mt-2 rounded-lg bg-[#332F2B] px-4 py-2 text-sm font-bold text-[#F5F3F0]" }, (isEnglish ? "Closest available: " : "أقرب مقاس متوفر: ") + nearest)),
-                    React.createElement("p", { className: "text-[11px] text-[#8A847B] mt-2" }, chartKey ? t("محسوب من جدول مقاسات المتجر، والقياسات اليدوية قد تختلف 1 إلى 3 سم.") : t("اقتراح تقريبي، ولو محتار راسلنا واتساب.")))
-                : note("اكتب قياساتك ويطلع لك المقاس المناسب. نحفظها على جهازك للمنتجات الجاية.")));
+            t(open ? "إخفاء مساعد المقاس" : "وش مقاسي؟ ساعدني أختار")),
+        open && h("div", { className: "mt-3 rounded-xl bg-[#22201E] p-3 space-y-3 ring-1 ring-[#3A3632]" },
+            chart ? h(React.Fragment, null,
+                !chart.body && h("p", { className: "text-xs text-[#C4BDB4]" }, chart === PANTS_CHART
+                    ? shopText("قِس بنطلون يناسبك. محيط الخصر حول الحزام، والطول من الحزام لين نهاية الرجل.", "Measure trousers that fit. Measure around the waistband and from the waistband to the hem.")
+                    : shopText("افرد قميص يناسبك. قِس العرض من تحت إبط لإبط، والطول من أعلى الكتف لين الحافة.", "Lay a shirt that fits flat. Measure armpit to armpit and from the top of the shoulder to the hem.")),
+                h("div", { className: "grid grid-cols-2 gap-2" }, chart.fields.map(key => {
+                    const [label, unit, placeholder] = SIZE_FIELDS[key];
+                    const english = { height: "Height", weight: "Weight", childHeight: "Child’s height", chest: "Shirt chest width", shirtLength: "Shirt length", waist: "Trouser waist circumference", pantsLength: "Trouser length" };
+                    return h("label", { key, className: "block min-w-0" },
+                        h("span", { className: "mb-1 block text-xs text-[#C4BDB4]" }, shopText(label, english[key]) + " (" + t(unit) + ")"),
+                        h("input", { inputMode: "decimal", value: measurements[key] || "", placeholder,
+                            onChange: event => updateMeasure(key, event.target.value), className: "w-full rounded-lg bg-[#332F2B] px-3 py-2.5 text-base text-[#F5F3F0]" }));
+                })),
+                complete && h("div", { role: "status", className: "space-y-2 text-sm text-[#E7E3DE]" },
+                    matches.length ? h(React.Fragment, null,
+                        h("p", null, shopText(chart.body ? "المقاسات المطابقة لجدول المنتج" : "أقرب المقاسات لقياس قطعتك في جدول المنتج",
+                            chart.body ? "Sizes that match the product chart" : "Closest chart sizes to your garment")),
+                        ...matches.map(([label, ...details]) => {
+                            const normalized = sizeFilterValue(label);
+                            const variant = sizes.find(size => sizeFilterValue(size) === normalized);
+                            const available = variant && product.variants.some(v => sizeFilterValue(v.size) === normalized && v.stock > 0);
+                            const description = details.map((value, i) => {
+                                const unit = SIZE_FIELDS[chart.fields[i]][1];
+                                return (Array.isArray(value) ? value.join("–") : value) + " " + t(unit);
+                            }).join(" · ");
+                            return h("div", { key: label, className: "flex flex-wrap items-center gap-2 rounded-lg bg-[#332F2B] p-2" },
+                                h("b", { dir: "ltr", className: "text-[#F1C64A]" }, label),
+                                h("span", { className: "text-xs" }, description),
+                                available ? (sizeFilterValue(current) === normalized
+                                    ? h("span", { className: "text-xs" }, shopText("مختار ✓", "Selected ✓"))
+                                    : h("button", { type: "button", onClick: () => onPick(variant), className: "rounded bg-[#F1C64A] px-2 py-1 text-xs font-bold text-[#22201E]" }, shopText("اختر " + label, "Choose " + label)))
+                                    : h("span", { className: "text-xs text-[#F0A0A0]" }, shopText("غير متوفر", "Unavailable")));
+                        }))
+                        : h("p", null, shopText("ما لقينا مقاس يطابق قياساتك في جدول هالمنتج.", "The product chart has no size that matches your measurements."), " ", link)))
+                : h("p", { className: "text-sm text-[#C4BDB4]" },
+                    shopText(product.sizeChartUrl ? "شوف جدول المقاسات المرفق للمنتج أو " : "ما عندنا جدول مقاسات لهالمنتج. ",
+                        product.sizeChartUrl ? "Check the attached product chart or " : "This product has no size chart. "), link)));
 }
 /* صور بطاقات الأقسام: من منتجات كل قسم، وبدون ما يتكرر نفس الفريق في أكثر من بطاقة.
    نبدأ بريال مدريد الكحلي إذا موجود، وبعدين نوزّع الفرق على البطاقات عشان تطلع منوّعة. */
@@ -1394,7 +1324,7 @@ function ModalShirtImage({ product }) {
         full && React.createElement("img", { src: full, alt: "", "aria-hidden": "true", decoding: "async", onLoad: () => setReady(true),
             className: "ls-pm-full" + (ready ? " on" : "") }));
 }
-function ProductModal({ product, cart, preferredSize, onClose, onAddToCart, onOversize }) {
+function ProductModal({ product, cart, preferredSize, onClose, onAddToCart }) {
     const { t, isEnglish, formatPrice } = React.useContext(StoreLanguage);
     const sizes = [...new Set(product.variants.map(v => v.size))];
     const preferredVariant = preferredSize && product.variants.find(v => v.stock > 0 && sizeFilterValue(v.size) === preferredSize);
@@ -1450,7 +1380,7 @@ function ProductModal({ product, cart, preferredSize, onClose, onAddToCart, onOv
                                 src: product.sizeChartUrl, alt: t("جدول المقاسات — ") + product.name,
                                 onError: () => setChartError(true), className: "w-full rounded-lg"
                             })),
-                    React.createElement("div", { className: "flex gap-2 flex-wrap" }, sizes.map(s => (React.createElement("button", { key: s, onClick: () => chooseSize(s), className: `px-3 py-1.5 rounded-lg text-sm font-bold ${size === s ? "bg-[#F5F3F0] text-[#22201E]" : "bg-[#332F2B] text-[#C4BDB4]"}` }, s)))), React.createElement(SizeHelper, { product, sizes, current: size, onPick: chooseSize, onOversize })),
+                    React.createElement("div", { className: "flex gap-2 flex-wrap" }, sizes.map(s => (React.createElement("button", { key: s, onClick: () => chooseSize(s), className: `px-3 py-1.5 rounded-lg text-sm font-bold ${size === s ? "bg-[#F5F3F0] text-[#22201E]" : "bg-[#332F2B] text-[#C4BDB4]"}` }, s)))), React.createElement(SizeHelper, { product, sizes, current: size, onPick: chooseSize })),
                 colorsForSize.length > 1 && (React.createElement("div", null,
                     React.createElement("p", { className: "text-sm text-[#A8A29A] mb-2" }, t("\u0627\u0644\u0644\u0648\u0646")),
                     React.createElement("div", { className: "flex gap-2 flex-wrap" }, colorsForSize.map(v => (React.createElement("button", { key: v.color, onClick: () => setColor(v.color), className: `px-3 py-1.5 rounded-lg text-sm font-bold ${color === v.color ? "bg-[#F5F3F0] text-[#22201E]" : "bg-[#332F2B] text-[#C4BDB4]"}` }, t(v.color))))))),
@@ -2247,7 +2177,7 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
             React.createElement("div", { className: "pt-2" },
                 filtered.length > 0 && React.createElement(LockerRoom, { key: [gender, category, search, selectedSize].join("|"), products: filtered, onOpen: setOpenProduct, paused: !!openProduct }),
                 stockReady && filtered.length === 0 && React.createElement("p", { className: "catalog-empty col-span-full text-center text-[#8A847B] py-12" }, selectedSize ? (isEnglish ? `No products in stock in size ${selectedSize}` : `ما فيه منتجات متوفرة بمقاس ${selectedSize} ضمن النتائج`) : shopBySize ? t("اختر مقاسك عشان تشوف المتوفر") : (category !== "الكل" && !search.trim() && (SECTIONS[gender] || []).some(sc => sc.name === category)) ? t("قريبًا — نجهّز منتجات هذا القسم") : t("\u0645\u0627 \u0641\u064A\u0647 \u0645\u0646\u062A\u062C\u0627\u062A \u0645\u0637\u0627\u0628\u0642\u0629")))),
-        openProduct && React.createElement(ProductModal, { product: products.find(p=>p.id===openProduct.id) || openProduct, cart: cart, preferredSize: selectedSize, onClose: () => setOpenProduct(null), onAddToCart: addToCart, onOversize: gender === "رجال" ? () => { setOpenProduct(null); chooseMenSection("الأوفر سايز"); } : null }),
+        openProduct && React.createElement(ProductModal, { product: products.find(p=>p.id===openProduct.id) || openProduct, cart: cart, preferredSize: selectedSize, onClose: () => setOpenProduct(null), onAddToCart: addToCart }),
         showCart && React.createElement(CartModal, { cart: cart, products: products, onClose: () => setShowCart(false), onUpdateQty: updateQty, onRemove: removeItem, onCheckout: () => { setShowCart(false); setShowCheckout(true); } }),
         showCheckout && React.createElement(CheckoutModal, { cart: cart, onClose: () => setShowCheckout(false), onSubmit: submitOrder }),
         successOrder && React.createElement(OrderSuccessModal, { order: successOrder, onClose: () => setSuccessOrder(null) })));
