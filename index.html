@@ -7,7 +7,7 @@
 <title>متجر الأساطير</title>
 <meta name="description" content="legends_style - متجر إلكتروني في عُمان لبيع قمصان الأندية والمنتخبات العالمية والملابس الرياضية. تشكيلة واسعة بمقاسات وألوان متعددة، أسعار مناسبة، وطلب سهل عبر واتساب." />
 <meta name="keywords" content="قمصان أندية, قمصان منتخبات, ملابس رياضية, متجر رياضي عمان, قمصان كرة قدم, jersey oman, legends style, ازياء الملاعب" />
-<meta name="robots" content="index, follow" />
+<meta name="robots" content="noindex,nofollow" />
 <meta property="og:title" content="متجر الأساطير" />
 <meta property="og:description" content="قمصان الأندية والمنتخبات العالمية وملابس رياضية، بمقاسات وألوان متعددة، توصيل داخل عُمان." />
 <meta property="og:type" content="website" />
@@ -119,31 +119,45 @@ body{margin:0;background:#22201E;}
 }
 </style>
 <style>
-.men-section-landing, .catalog-light { background: #F5F1EA; }
-.catalog-light .men-landing-hero { border-color: #ded5c8; }
-.catalog-light .men-landing-hero > [aria-hidden="true"] { background: #F5F1EA; }
-.catalog-light .men-landing-hero h1 { color: #27231e; }
-.catalog-light .men-landing-hero p, .catalog-light .men-landing-hero a { color: #51483d; }
-.catalog-light .men-landing-hero a:hover { color: #27231e; }
-.catalog-light .men-landing-hero p.tracking-widest { color: #806018; }
-.catalog-light > header { background: rgba(245,241,234,.96); border-color: #ded5c8; }
-.catalog-light > header button { color: #39332b; background: #eee7dc; --tw-ring-color: #d8cebf; }
-.catalog-light > header button:hover, .catalog-light > header .font-display { color: #27231e; }
-.catalog-light > header .men-landing-cart > span { color: white; background: #775719; }
-.catalog-light .catalog-search, .catalog-light .catalog-filter select, .catalog-light .catalog-tabs button, .catalog-light .catalog-more { background: #fffcf7; color: #39332b; --tw-ring-color: #d8cebf; }
-.catalog-light .catalog-search input { color: #27231e; }
-.catalog-light .catalog-search input::placeholder { color: #71675c; }
-.catalog-light .catalog-filter label, .catalog-light .catalog-filter button, .catalog-light .catalog-filter [role="status"], .catalog-light .catalog-empty { color: #51483d; }
-.catalog-light .catalog-tabs button[class*="bg-[#F5F3F0]"], .catalog-light .catalog-more { background: #39332b; color: #fffaf2; }
-
-.men-section-landing > header { background: rgba(255, 253, 249, .96); border-color: #e2dbd0; }
-.men-section-landing > header button { color: #39332b; background: #f0ebe2; --tw-ring-color: #ddd5c8; }
-.men-section-landing > header button:hover, .men-section-landing > header .font-display { color: #27231e; }
-.men-section-landing .men-landing-cart > span { color: white; background: #775719; }
-.men-section-landing .men-landing-hero { border-color: #e2dbd0; }
-.men-section-landing .men-landing-hero > [aria-hidden="true"] { background: linear-gradient(120deg, #f9f7f2, #eee8de); }
-.men-section-landing .men-landing-hero h1 { color: #27231e; }
-.men-section-landing .men-landing-hero p, .men-section-landing .men-landing-hero a { color: #51483d; }
+/* ===== الوضع الليلي للصفحات الداخلية (بعد الصفحة الرئيسية) =====
+   فحمي دافئ + ذهبي الشعار + نص عاجي (مو أبيض صافي) عشان يريح العين */
+.men-section-landing, .catalog-light {
+  --ink:#141210; --s1:#1C1916; --s2:#24201C; --s3:#2E2924; --line:#36302A;
+  --txt:#F2EDE4; --mut:#ABA194; --gold:#C9A227; --gold2:#E3C15A;
+  background: radial-gradient(90% 420px at 50% 0, rgba(201,162,39,.07), transparent 70%), var(--ink);
+  color: var(--txt); color-scheme: dark;
+}
+.men-section-landing > header, .catalog-light > header {
+  background: rgba(20,18,16,.88); -webkit-backdrop-filter: saturate(1.2) blur(10px); backdrop-filter: saturate(1.2) blur(10px);
+  border-color: var(--line);
+}
+.men-section-landing > header button, .catalog-light > header button { color: #E6DFD4; background: var(--s2); --tw-ring-color: var(--line); }
+.men-section-landing > header button:hover, .catalog-light > header button:hover { color: var(--gold2); background: var(--s3); }
+.men-section-landing > header .font-display, .catalog-light > header .font-display { color: var(--txt); letter-spacing: .02em; }
+.men-section-landing .men-landing-cart > span, .catalog-light .men-landing-cart > span { color: var(--ink); background: var(--gold2); }
+.men-section-landing .men-landing-hero, .catalog-light .men-landing-hero { border-color: transparent; box-shadow: inset 0 -1px 0 rgba(201,162,39,.28); }
+.men-section-landing .men-landing-hero > [aria-hidden="true"], .catalog-light .men-landing-hero > [aria-hidden="true"] {
+  background: linear-gradient(110deg, #1F1B17 0%, #171411 55%, #141210 100%) !important; }
+.men-section-landing .men-landing-hero h1, .catalog-light .men-landing-hero h1 { color: var(--txt); }
+.men-section-landing .men-landing-hero p, .men-section-landing .men-landing-hero a,
+.catalog-light .men-landing-hero p, .catalog-light .men-landing-hero a { color: var(--mut); }
+.men-section-landing .men-landing-hero a:hover, .catalog-light .men-landing-hero a:hover { color: var(--gold2); }
+.catalog-light .men-landing-hero p.tracking-widest { color: var(--gold2); }
+.catalog-light .catalog-search, .catalog-light .catalog-filter select, .catalog-light .catalog-tabs button, .catalog-light .catalog-more {
+  background: var(--s1); color: #E6DFD4; --tw-ring-color: var(--line); }
+.catalog-light .catalog-search:focus-within, .catalog-light .catalog-filter select:focus { --tw-ring-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+.catalog-light .catalog-search input { color: var(--txt); }
+.catalog-light .catalog-search input::placeholder { color: #8C8378; }
+.catalog-light .catalog-search svg { color: var(--gold); }
+.catalog-light .catalog-filter label, .catalog-light .catalog-filter button, .catalog-light .catalog-filter [role="status"], .catalog-light .catalog-empty { color: var(--mut); }
+.catalog-light .catalog-tabs button[class*="bg-[#F5F3F0]"] { background: var(--gold); color: var(--ink); }
+.catalog-light .catalog-more { background: var(--s2); color: var(--txt); }
+.men-section-landing .ls-sec { --tw-ring-color: var(--line); box-shadow: 0 18px 30px -18px rgba(0,0,0,.9); }
+.men-section-landing .ls-sec:hover { --tw-ring-color: var(--gold); }
+.catalog-light .ls-locker { box-shadow: 0 0 0 1px rgba(201,162,39,.14); }
+.men-section-landing .ls-sec-name { background: linear-gradient(rgba(20,18,16,.78), rgba(20,18,16,.92)) !important; color: var(--txt);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border-top: 3px solid var(--c, var(--gold)); }
+.men-section-landing .ls-sec:hover .ls-sec-name { color: var(--gold2); }
 </style>
 </head>
 <body>
@@ -661,12 +675,12 @@ window.storage = {
 };
 // ===== إنشاء طلب (للزوار): التحقق والخصم وحساب السعر كلها على الخادم =====
 async function placeOrderDB(order) {
-    const res = await sbRequest(order.walletToken ? "rpc/wallet_place_order" : "rpc/place_order", {
+    const res = await sbRequest("rpc/place_order", {
         method: "POST",
         body: JSON.stringify({ p_order: {
             customerName: order.customerName, phone: order.phone, city: order.city, notes: order.notes,
             items: order.items.map(i => ({ productId: i.productId, size: i.size, color: i.color, qty: i.qty }))
-        }, ...(order.walletToken ? { p_token: order.walletToken, p_use_balance: order.useBalance } : {}) })
+        } })
     });
     return res.json();
 }
@@ -1449,7 +1463,7 @@ function ProductModal({ product, cart, preferredSize, onClose, onAddToCart, onOv
                         React.createElement("button", { disabled: qty >= available, onClick: () => setQty(q => q + 1), className: "w-8 h-8 rounded-lg bg-[#332F2B] text-[#E7E3DE] disabled:opacity-30 flex items-center justify-center" },
                             React.createElement(Plus, { size: 16 })))),
                 inCart > 0 && React.createElement("p", { className: "text-xs text-[#8A847B] -mt-2" }, isEnglish ? `Already in your cart: ${inCart}` : `\u0639\u0646\u062F\u0643 \u0628\u0627\u0644\u0633\u0644\u0629 \u0628\u0627\u0644\u0641\u0639\u0644: ${inCart}`),
-                React.createElement("button", { disabled: available <= 0 || !(product.price > 0), onClick: () => { onAddToCart({ productId: product.id, name: product.name, size, color, price: product.price, qty }); onClose(); }, className: "w-full py-3 rounded-xl bg-[#F5F3F0] hover:bg-white disabled:bg-[#332F2B] disabled:text-[#8A847B] text-[#22201E] font-display font-bold transition-colors" }, !(product.price > 0) ? t("السعر غير محدد بعد") : available <= 0 ? t("نفذ من المخزون") : t("أضف للسلة")))))));
+                React.createElement("button", { disabled: available <= 0 || !(product.price > 0), onClick: () => { onAddToCart({ productId: product.id, name: product.name, size, color, price: product.price, qty }); onClose(); }, className: "w-full py-3 rounded-xl bg-[#C9A227] hover:bg-[#E3C15A] disabled:bg-[#332F2B] disabled:text-[#8A847B] text-[#22201E] font-display font-bold transition-colors" }, !(product.price > 0) ? t("السعر غير محدد بعد") : available <= 0 ? t("نفذ من المخزون") : t("أضف للسلة")))))));
 }
 /* ============ سلة المشتريات ============ */
 function CartModal({ cart, products, onClose, onUpdateQty, onRemove, onCheckout }) {
@@ -1489,7 +1503,7 @@ function CartModal({ cart, products, onClose, onUpdateQty, onRemove, onCheckout 
                 React.createElement("div", { className: "flex items-center justify-between font-display font-bold text-lg" },
                     React.createElement("span", { className: "text-[#C4BDB4]" }, t("\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A")),
                     React.createElement("span", { className: "text-[#C9A227]" }, formatPrice(total))),
-                React.createElement("button", { onClick: onCheckout, className: "w-full py-3 rounded-xl bg-[#F5F3F0] hover:bg-white text-[#22201E] font-display font-bold" }, t("\u0625\u062A\u0645\u0627\u0645 \u0627\u0644\u0637\u0644\u0628")))))));
+                React.createElement("button", { onClick: onCheckout, className: "w-full py-3 rounded-xl bg-[#C9A227] hover:bg-[#E3C15A] text-[#22201E] font-display font-bold" }, t("\u0625\u062A\u0645\u0627\u0645 \u0627\u0644\u0637\u0644\u0628")))))));
 }
 /* ============ نموذج إتمام الطلب ============ */
 /* ============ أدوات رقم الجوال + حفظ بيانات الطلب على جهاز العميل ============ */
@@ -1510,130 +1524,25 @@ const ACCOUNT_ERRORS = {
     email_address_invalid: "الإيميل غير صحيح.",
 };
 function accountErrorText(e) { return ACCOUNT_ERRORS[e?.code] || "صار خطأ، جرّب مرة ثانية."; }
-const WALLET_SESSION_KEY = "legends-wallet-session";
-function walletToken() {
-    try { return localStorage.getItem(WALLET_SESSION_KEY); } catch { return null; }
-}
-async function walletRequest(action, body) {
-    const result = await sbRequest("rpc/wallet_" + action, {
-        method: "POST", _anon: true, body: JSON.stringify(body)
-    });
-    return result.json();
-}
-const walletField = "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0]";
-function WalletPanel({ onClose, onAccount }) {
-    const h = React.createElement;
-    const { formatPrice, t } = React.useContext(StoreLanguage);
-    const [profile, setProfile] = useState(null);
-    const [register, setRegister] = useState(false);
-    const [name, setName] = useState("");
-    const [phone, setPhone] = useState("");
-    const [password, setPassword] = useState("");
-    const [busy, setBusy] = useState(Boolean(walletToken()));
-    const [error, setError] = useState("");
-    useEffect(() => {
-        const token = walletToken();
-        if (!token) return;
-        walletRequest("profile", { p_token: token }).then(setProfile)
-            .catch(() => setError("تعذّر تحميل المحفظة."))
-            .finally(() => setBusy(false));
-    }, []);
-    async function submit(event) {
-        event.preventDefault();
-        setBusy(true);
-        setError("");
-        try {
-            const result = await walletRequest("login", {
-                p_phone: phone, p_password: password, p_name: register ? name : null
-            });
-            if (result.error) throw new Error(result.error);
-            localStorage.setItem(WALLET_SESSION_KEY, result.token);
-            setPassword("");
-            setProfile(result);
-            onAccount?.(result);
-            if (onAccount) onClose();
-        } catch (e) { setError(e.message); }
-        finally { setBusy(false); }
-    }
-    async function logout() {
-        setBusy(true);
-        setError("");
-        try {
-            await walletRequest("logout", { p_token: walletToken() });
-            localStorage.removeItem(WALLET_SESSION_KEY);
-            setProfile(null);
-            onAccount?.(null);
-        } catch (e) { setError(e.message); }
-        finally { setBusy(false); }
-    }
-    const input = (label, properties) => h("label", { className: "block space-y-1 text-sm" },
-        h("span", null, t(label)), h("input", { className: walletField, required: true, ...properties }));
-    const button = "rounded-lg bg-[#F5F3F0] px-4 py-2 font-bold text-[#22201E] disabled:opacity-50";
-    return h("div", { className: "fixed inset-0 z-[70] bg-black/70 flex items-center justify-center p-4" },
-        h("section", { role: "dialog", "aria-modal": true, "aria-label": t("محفظتي"), className: "max-w-sm w-full max-h-[90dvh] overflow-auto rounded-2xl bg-[#2A2724] p-5 space-y-4 text-[#F5F3F0]" },
-            h("div", { className: "flex justify-between items-center" },
-                h("h2", { className: "font-bold text-lg" }, t("محفظتي")),
-                h("button", { type: "button", onClick: onClose, "aria-label": t("إغلاق") }, h(X, { size: 20 }))),
-            error && h("p", { role: "alert", className: "text-sm text-[#F2B8B8]" }, error),
-            profile ? h("div", { className: "space-y-3" },
-                h("p", null, profile.name),
-                h("p", { className: "text-xl font-bold text-[#C9A227]" }, formatPrice(Number(profile.balance).toFixed(3))),
-                h("p", { className: "text-sm" }, t("ينضاف ١٠٪ من قيمة المنتجات المدفوعة بعد تسليم الطلب.")),
-                h("button", { type: "button", disabled: busy, onClick: logout, className: button }, t("تسجيل الخروج")))
-            : h("form", { onSubmit: submit, className: "space-y-3" },
-                register && input("الاسم الكامل", { value: name, autoComplete: "name", maxLength: 100, onChange: e => setName(e.target.value) }),
-                input("رقم الجوال", { type: "tel", value: phone, autoComplete: "tel", maxLength: 20, onChange: e => setPhone(e.target.value) }),
-                input("كلمة المرور", { type: "password", value: password, minLength: 8, maxLength: 72, autoComplete: register ? "new-password" : "current-password", onChange: e => setPassword(e.target.value) }),
-                h("button", { type: "submit", className: button, disabled: busy }, t(register ? "إنشاء حساب" : "تسجيل الدخول")),
-                h("button", { type: "button", className: "block underline text-sm", onClick: () => { setRegister(!register); setError(""); } },
-                    t(register ? "عندي حساب" : "إنشاء حساب")))));
-}
-
 function CheckoutModal({ cart, onClose, onSubmit }) {
     const { t, formatPrice } = React.useContext(StoreLanguage);
     const saved = loadSavedCheckout() || {};
     const [form, setForm] = useState({ name: saved.name || "", phone: saved.phone || "", city: saved.city || "", delivery: saved.delivery || "", notes: "" });
     const [saveData, setSaveData] = useState(true);
-    const [account, setAccount] = useState(null);
-    const [showWallet, setShowWallet] = useState(false);
-    const [useBalance, setUseBalance] = useState(false);
-    const [submitting, setSubmitting] = useState(false);
-    const submitLock = useRef(false);
-    const applyWallet = (profile) => {
-        setAccount(profile);
-        setUseBalance(false);
-        if (profile) setForm(current => ({ ...current, name: profile.name, phone: profile.phone, city: profile.city || current.city }));
-    };
-    useEffect(() => {
-        const token = walletToken();
-        if (!token) return;
-        let active = true;
-        walletRequest("profile", { p_token: token }).then(profile => {
-            if (active && profile) applyWallet({ ...profile, token });
-        }).catch(() => {});
-        return () => { active = false; };
-    }, []);
     const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
     const phone = normalizeOmaniPhone(form.phone);
     const validPhone = isValidOmaniPhone(phone);
     const city = form.city.trim();
     const canSubmit = Boolean(form.name.trim() && validPhone && city && form.delivery);
-    const walletCredit = useBalance && account ? Math.min(total, Number(account.balance)) : 0;
     return (React.createElement("div", { className: "fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4", onClick: onClose },
         React.createElement("div", { className: "bg-[#2A2724] rounded-2xl max-w-md w-full ring-1 ring-[#3A3632] font-body", onClick: e => e.stopPropagation() },
             React.createElement("div", { className: "flex items-center justify-between p-4 border-b border-[#3A3632]" },
                 React.createElement("h2", { className: "font-display font-bold text-[#F5F3F0] text-lg" }, t("\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062A\u0648\u0635\u064A\u0644")),
                 React.createElement("button", { onClick: onClose, className: "text-[#A8A29A] hover:text-[#F5F3F0]" },
                     React.createElement(X, { size: 20 }))),
-            React.createElement("div", { className: "p-4 space-y-3 max-h-[75dvh] overflow-auto" },
-                showWallet && React.createElement(WalletPanel, { onClose: () => setShowWallet(false), onAccount: applyWallet }),
-                React.createElement("button", { type: "button", onClick: () => setShowWallet(true), className: "text-sm text-[#C9A227] underline" },
-                    t(account ? "محفظتي" : "ادخل محفظتك واكسب ١٠٪")),
-                account && Number(account.balance) > 0 && React.createElement("label", { className: "flex items-center gap-2 text-sm text-[#F5F3F0]" },
-                    React.createElement("input", { type: "checkbox", checked: useBalance, onChange: e => setUseBalance(e.target.checked) }),
-                    t("استخدم رصيدي") + " · " + formatPrice(Number(account.balance).toFixed(3))),
+            React.createElement("div", { className: "p-4 space-y-3" },
                 React.createElement("input", { placeholder: t("\u0627\u0644\u0627\u0633\u0645 \u0627\u0644\u0643\u0627\u0645\u0644"), value: form.name, onChange: e => setForm({ ...form, name: e.target.value }), className: "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0] placeholder-[#7A746C] outline-none focus:ring-2 ring-[#5A544C]" }),
-                React.createElement("input", { placeholder: t("\u0631\u0642\u0645 \u0627\u0644\u062C\u0648\u0627\u0644"), type: "tel", autoComplete: "tel", value: form.phone, readOnly: Boolean(account), onChange: e => setForm({ ...form, phone: e.target.value }), className: "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0] placeholder-[#7A746C] outline-none focus:ring-2 ring-[#5A544C]" }),
+                React.createElement("input", { placeholder: t("\u0631\u0642\u0645 \u0627\u0644\u062C\u0648\u0627\u0644"), type: "tel", autoComplete: "tel", value: form.phone, onChange: e => setForm({ ...form, phone: e.target.value }), className: "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0] placeholder-[#7A746C] outline-none focus:ring-2 ring-[#5A544C]" }),
                 React.createElement("input", { placeholder: t("\u0627\u0644\u0645\u062F\u064A\u0646\u0629 / \u0627\u0644\u0639\u0646\u0648\u0627\u0646"), value: form.city, onChange: e => setForm({ ...form, city: e.target.value }), className: "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0] placeholder-[#7A746C] outline-none focus:ring-2 ring-[#5A544C]" }),
                 form.phone.trim() && !validPhone && React.createElement("p", { className: "text-sm text-[#F2B8B8]" }, t("أدخل رقم جوال عُماني صحيح من ٨ أرقام، ويمكنك إضافة ‎+968.")),
                 !city && React.createElement("p", { className: "text-xs text-[#C4BDB4]" }, t("المدينة أو العنوان مطلوب لإتمام الطلب.")),
@@ -1650,22 +1559,14 @@ function CheckoutModal({ cart, onClose, onSubmit }) {
                 React.createElement("textarea", { placeholder: t("\u0645\u0644\u0627\u062D\u0638\u0627\u062A (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)"), value: form.notes, onChange: e => setForm({ ...form, notes: e.target.value }), rows: 2, className: "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0] placeholder-[#7A746C] outline-none focus:ring-2 ring-[#5A544C]" }),
                 React.createElement("div", { className: "flex items-center justify-between font-display font-bold pt-2" },
                     React.createElement("span", { className: "text-[#C4BDB4]" }, t("\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A")),
-                    React.createElement("span", { className: "text-[#C9A227] text-lg" }, formatPrice((total - walletCredit).toFixed(3)))),
+                    React.createElement("span", { className: "text-[#C9A227] text-lg" }, formatPrice(total))),
                 React.createElement("label", { className: "flex items-center gap-2 text-sm text-[#C4BDB4]" },
                     React.createElement("input", { type: "checkbox", checked: saveData, onChange: e => setSaveData(e.target.checked), className: "w-4 h-4 accent-[#C9A227]" }),
                     t("احفظ بياناتي على هذا الجهاز للطلبات الجاية")),
-                React.createElement("button", { disabled: !canSubmit || submitting, onClick: async () => {
-                    if (submitLock.current) return;
-                    submitLock.current = true;
-                    setSubmitting(true);
-                    try {
-                        saveCheckout(saveData ? { name: form.name.trim(), phone, city, delivery: form.delivery } : null);
-                        await onSubmit({ ...form, name: form.name.trim(), phone, city, walletToken: account?.token, useBalance });
-                    } finally {
-                        submitLock.current = false;
-                        setSubmitting(false);
-                    }
-                }, className: "w-full py-3 rounded-xl bg-[#F5F3F0] hover:bg-white disabled:bg-[#332F2B] disabled:text-[#8A847B] text-[#22201E] font-display font-bold" }, t("\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0637\u0644\u0628"))))));
+                React.createElement("button", { disabled: !canSubmit, onClick: () => {
+                    saveCheckout(saveData ? { name: form.name.trim(), phone, city, delivery: form.delivery } : null);
+                    onSubmit({ ...form, name: form.name.trim(), phone, city });
+                }, className: "w-full py-3 rounded-xl bg-[#C9A227] hover:bg-[#E3C15A] disabled:bg-[#332F2B] disabled:text-[#8A847B] text-[#22201E] font-display font-bold" }, t("\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0637\u0644\u0628"))))));
 }
 /* ============ تأكيد الطلب ============ */
 function OrderSuccessModal({ order, onClose }) {
@@ -1683,7 +1584,6 @@ function OrderSuccessModal({ order, onClose }) {
         ...order.items.map(item =>
             `${item.name} | المقاس: ${item.size} | الخيار: ${item.color ?? "عادي"} | الكمية: ${item.qty}`),
         "",
-        ...(Number(order.walletUsed) > 0 ? [`رصيد مستخدم: ${Number(order.walletUsed).toFixed(3)} ر.ع`] : []),
         `*إجمالي الطلب: ${Number(order.total).toFixed(3)} ر.ع.*`,
     ].join("\n"));
     return (React.createElement("div", { className: "fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4" },
@@ -1696,7 +1596,7 @@ function OrderSuccessModal({ order, onClose }) {
                 React.createElement("span", { className: "text-[#C9A227] font-bold" },
                     "#",
                     order.id.slice(-5))),
-            React.createElement("a", { href: `https://wa.me/${STORE_WHATSAPP}?text=${waText}`, target: "_blank", rel: "noreferrer", className: "block w-full py-3 rounded-xl bg-[#F5F3F0] hover:bg-white text-[#22201E] font-bold" }, t("\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0637\u0644\u0628 \u0639\u0628\u0631 \u0648\u0627\u062A\u0633\u0627\u0628")),
+            React.createElement("a", { href: `https://wa.me/${STORE_WHATSAPP}?text=${waText}`, target: "_blank", rel: "noreferrer", className: "block w-full py-3 rounded-xl bg-[#C9A227] hover:bg-[#E3C15A] text-[#22201E] font-bold" }, t("\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0637\u0644\u0628 \u0639\u0628\u0631 \u0648\u0627\u062A\u0633\u0627\u0628")),
             React.createElement("button", { onClick: onClose, className: "block w-full py-3 rounded-xl bg-[#332F2B] text-[#E7E3DE] font-bold" }, t("\u0645\u062A\u0627\u0628\u0639\u0629 \u0627\u0644\u062A\u0633\u0648\u0642")))));
 }
 /* ============ واجهة المتجر ============ */
@@ -2134,8 +2034,6 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
         const order = {
             id: genId("order"),
             customerName: form.name,
-            walletToken: form.walletToken,
-            useBalance: form.useBalance,
             phone: form.phone,
             city: form.city,
             notes: [`توصيل للمكتب / للمنزل: ${form.delivery}`, form.notes.trim()]
@@ -2217,7 +2115,7 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
                         picks.length
                             ? React.createElement("span", { className: "ls-sec-photos n" + picks.length }, picks.map(p => React.createElement("img", { key: p.id, src: p.thumbUrl || p.fullUrl, alt: "", loading: "eager", decoding: "async" })))
                             : React.createElement("span", { className: "ls-sec-photos n1" }, React.createElement("img", { src: MEN_SECTION_COVERS[name] || MEN_SECTION_COVERS["نسخة اللاعبين"], alt: "", decoding: "async" })),
-                        React.createElement("span", { className: "ls-sec-name font-display", style: { backgroundColor: art.bg } }, t(name)));
+                        React.createElement("span", { className: "ls-sec-name font-display", style: { backgroundColor: art.bg, "--c": art.bg } }, t(name)));
                 }))(pickSectionPhotos(genderProducts)))
             : React.createElement("div", { className: "ls-cat max-w-5xl mx-auto px-4 py-2" },
             React.createElement("div", { className: "catalog-search flex items-center gap-2 bg-[#2A2724] rounded-xl px-3 py-2.5 ring-1 ring-[#3A3632]" },
@@ -2898,7 +2796,6 @@ const ENGLISH_LABELS = {
 const StoreLanguage = React.createContext(null);
 
 function App() {
-    const [showWallet, setShowWallet] = useState(false);
     const [language, setLanguage] = useState(() => {
         try { return localStorage.getItem("legends-language") === "en" ? "en" : "ar"; }
         catch { return "ar"; }
@@ -3006,9 +2903,6 @@ function App() {
             React.createElement("div", { className: "font-bold mb-1" }, "لم يتم الحفظ في قاعدة البيانات"),
             React.createElement("div", { className: "text-xs opacity-90 break-words" }, saveError),
             React.createElement("button", { onClick: () => setSaveError(null), className: "mt-3 text-xs bg-red-900 hover:bg-red-800 rounded-lg px-3 py-1.5" }, "إغلاق")),
-        !adminRoute && React.createElement("div", { className: "bg-[#22201E] text-[#F5F3F0] px-4 py-2 text-center text-sm" },
-            React.createElement("button", { type: "button", onClick: () => setShowWallet(true), className: "font-bold text-[#E2C363]" }, t("محفظتي"))),
-        !adminRoute && showWallet && React.createElement(WalletPanel, { onClose: () => setShowWallet(false) }),
         adminRoute && !isOwner
             ? React.createElement(OwnerLogin, { checking: checkingOwner, onSignedIn: handleOwnerSignedIn, onBack: goToStore })
             : view === "store"
