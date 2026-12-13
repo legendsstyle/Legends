@@ -2036,10 +2036,11 @@ function LandingView({ products, stockReady, onPick }) {
     );
 }
 
-function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refreshProducts, gender, stockReady, onBack }) {
+function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refreshProducts, gender, menSection, stockReady, onBack, onMenSection }) {
     const { t, isEnglish } = React.useContext(StoreLanguage);
     const [search, setSearch] = useState("");
-    const [category, setCategory] = useState(gender === "رجال" ? null : "الكل");
+    const [localCategory, setCategory] = useState("الكل");
+    const category = gender === "رجال" ? menSection : localCategory;
     const [selectedSize, setSelectedSize] = useState("");
     const [openProduct, setOpenProduct] = useState(null);
     const [showCart, setShowCart] = useState(false);
@@ -2061,15 +2062,12 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
         const rest = [...new Set(genderProducts.map(p => p.category))].filter(c => !covered.has(c)).map(c => ({ label: c, cats: [c] }));
         return [...secs.map(sc => ({ label: sc.name, cats: sc.cats })), ...rest];
     }, [genderProducts, gender]);
-    useEffect(() => { setCategory(gender === "رجال" ? null : "الكل"); setSearch(""); setSelectedSize(""); }, [gender]);
+    useEffect(() => { setSearch(""); setSelectedSize(""); }, [menSection]);
     const showMenSections = gender === "رجال" && category === null;
     const sectionCover = gender === "رجال" && category !== "الكل" && MEN_SECTION_COVERS[category];
     const chooseMenSection = (section) => {
         trackVisit("section", section);
-        setCategory(section);
-        setSearch("");
-        setSelectedSize("");
-        window.scrollTo(0, 0);
+        onMenSection(section);
     };
     useEffect(() => {
         if (!openSizeFilter || showMenSections) return;
@@ -2184,7 +2182,7 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
         React.createElement("header", { className: "sticky top-0 z-30 bg-[#22201E]/90 backdrop-blur border-b border-[#3A3632]" },
             React.createElement("div", { className: "max-w-5xl mx-auto px-4 py-3 flex items-center justify-between" },
                 React.createElement("div", { className: "flex items-center gap-3" },
-                    React.createElement("button", { onClick: gender === "رجال" && !showMenSections ? () => chooseMenSection(null) : onBack, className: "flex items-center gap-1 text-xs font-body text-[#A8A29A] hover:text-[#F5F3F0] bg-[#2A2724] ring-1 ring-[#3A3632] rounded-lg px-2.5 py-1.5" },
+                    React.createElement("button", { onClick: onBack, className: "flex items-center gap-1 text-xs font-body text-[#A8A29A] hover:text-[#F5F3F0] bg-[#2A2724] ring-1 ring-[#3A3632] rounded-lg px-2.5 py-1.5" },
                         React.createElement(ChevronLeft, { size: 14, className: isEnglish ? undefined : "rotate-180" }), team ? t(TEAM_SHOP) : showMenSections || shopBySize ? t("الرئيسية") : t(gender)),
                     React.createElement("span", { className: "font-display font-black text-[#F5F3F0] text-xl tracking-tight" },
                         "LEGENDS",
@@ -2911,6 +2909,24 @@ const ENGLISH_LABELS = {
 };
 const StoreLanguage = React.createContext(null);
 
+function catalogHash(gender, section = null) {
+    if (!gender) return "";
+    const path = "#shop/" + encodeURIComponent(gender);
+    return section === null ? path : path + "/" + encodeURIComponent(section);
+}
+
+function readCatalogHash(hash) {
+    if (hash.startsWith("#shop/")) {
+        try {
+            const [gender, section] = hash.slice(6).split("/").map(decodeURIComponent);
+            if (LANDING_PAGES.includes(gender) || gender === SIZE_SHOP || gender.startsWith(TEAM_PREFIX)) {
+                return { gender, section: gender === "رجال" && section ? section : null };
+            }
+        } catch {}
+    }
+    return { gender: null, section: null };
+}
+
 function App() {
     const [showWallet, setShowWallet] = useState(false);
     const [language, setLanguage] = useState(() => {
@@ -2923,15 +2939,37 @@ function App() {
     const [cart, setCart] = useState([]);
     const [loading, setLoading] = useState(true);
     const [view, setView] = useState("store");
-    const [gender, setGender] = useState(null);
     const [isOwner, setIsOwner] = useState(false);
     const [checkingOwner, setCheckingOwner] = useState(true);
     const [route, setRoute] = useState(() => window.location.hash);
+    const { gender, section: menSection } = readCatalogHash(route);
     useEffect(() => {
-        const onHash = () => { setRoute(window.location.hash); window.scrollTo(0, 0); };
-        window.addEventListener("hashchange", onHash);
-        return () => window.removeEventListener("hashchange", onHash);
+        const syncRoute = () => { setRoute(window.location.hash); window.scrollTo(0, 0); };
+        window.addEventListener("popstate", syncRoute);
+        window.addEventListener("hashchange", syncRoute);
+        return () => {
+            window.removeEventListener("popstate", syncRoute);
+            window.removeEventListener("hashchange", syncRoute);
+        };
     }, []);
+
+    const openCatalog = (nextGender, section = null) => {
+        const nextRoute = catalogHash(nextGender, section);
+        if (nextRoute === route) return;
+        history.pushState({ catalogPrevious: route }, "", window.location.pathname + window.location.search + nextRoute);
+        window.scrollTo(0, 0);
+        setRoute(nextRoute);
+    };
+    const backToCatalog = (parentGender) => {
+        const parentRoute = catalogHash(parentGender);
+        if (history.state?.catalogPrevious === parentRoute) {
+            history.back();
+        } else {
+            history.replaceState(null, "", window.location.pathname + window.location.search + parentRoute);
+            window.scrollTo(0, 0);
+            setRoute(parentRoute);
+        }
+    };
     useEffect(() => {
         restoreSession()
             .then(async (session) => setIsOwner(!!session && await checkIsAdmin()))
@@ -3027,8 +3065,8 @@ function App() {
             ? React.createElement(OwnerLogin, { checking: checkingOwner, onSignedIn: handleOwnerSignedIn, onBack: goToStore })
             : view === "store"
                 ? (gender === null
-                    ? React.createElement(LandingView, { products: products, stockReady: !loading && !productLoadError, onPick: (g) => { setGender(g); window.scrollTo(0, 0); } })
-                    : gender === TEAM_SHOP ? React.createElement(TeamPicker,{products,stockReady: !loading && !productLoadError,onPick:g=>{setGender(g);window.scrollTo(0,0);}}) : React.createElement(StoreView, { key: gender, products: products, cart: cart, setCart: setCart, onOrderPlaced: addOrder, saveProducts: saveProducts, refreshProducts: refreshProducts, gender: gender, stockReady: !loading && !productLoadError, onBack: () => { setGender(gender.startsWith(TEAM_PREFIX) ? TEAM_SHOP : null); window.scrollTo(0, 0); } }))
+                    ? React.createElement(LandingView, { products: products, stockReady: !loading && !productLoadError, onPick: openCatalog })
+                    : gender === TEAM_SHOP ? React.createElement(TeamPicker,{products,stockReady: !loading && !productLoadError,onPick:g => g ? openCatalog(g) : backToCatalog(null)}) : React.createElement(StoreView, { key: gender, products: products, cart: cart, setCart: setCart, onOrderPlaced: addOrder, saveProducts: saveProducts, refreshProducts: refreshProducts, gender: gender, stockReady: !loading && !productLoadError, menSection, onMenSection: section => openCatalog(gender, section), onBack: () => backToCatalog(menSection ? gender : gender.startsWith(TEAM_PREFIX) ? TEAM_SHOP : null) }))
                 : React.createElement(AdminView, { products: products, orders: orders, saveProducts: saveProducts, saveOrders: saveOrders, refreshProducts: refreshProducts, onError: setSaveError, onSignOut: handleSignOut, onExit: () => { goToStore(); refreshProducts(); } })));
 }
 ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App, null));
