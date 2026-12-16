@@ -1378,7 +1378,7 @@ function ProductModal({ product, cart, preferredSize, onClose, onAddToCart }) {
                                 src: product.sizeChartUrl, alt: t("جدول المقاسات — ") + product.name,
                                 onError: () => setChartError(true), className: "w-full rounded-lg"
                             })),
-                    React.createElement("div", { className: "flex gap-2 flex-wrap" }, sizes.map(s => (React.createElement("button", { key: s, onClick: () => chooseSize(s), className: `px-3 py-1.5 rounded-lg text-sm font-bold ${size === s ? "bg-[#F5F3F0] text-[#22201E]" : "bg-[#332F2B] text-[#C4BDB4]"}` }, s)))), React.createElement(SizeHelper, { product, sizes, current: size, onPick: chooseSize })),
+                    React.createElement("div", { className: "flex gap-2 flex-wrap" }, sizes.map(s => (React.createElement("button", { key: s, onClick: () => chooseSize(s), className: `px-3 py-1.5 rounded-lg text-sm font-bold ${size === s ? "bg-[#F5F3F0] text-[#22201E]" : "bg-[#332F2B] text-[#C4BDB4]"}` }, s)))), product.sizeChartUrl && React.createElement(SizeHelper, { product, sizes, current: size, onPick: chooseSize })),
                 colorsForSize.length > 1 && (React.createElement("div", null,
                     React.createElement("p", { className: "text-sm text-[#A8A29A] mb-2" }, t("\u0627\u0644\u0644\u0648\u0646")),
                     React.createElement("div", { className: "flex gap-2 flex-wrap" }, colorsForSize.map(v => (React.createElement("button", { key: v.color, onClick: () => setColor(v.color), className: `px-3 py-1.5 rounded-lg text-sm font-bold ${color === v.color ? "bg-[#F5F3F0] text-[#22201E]" : "bg-[#332F2B] text-[#C4BDB4]"}` }, t(v.color))))))),
