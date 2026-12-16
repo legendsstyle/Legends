@@ -20,6 +20,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="LEGENDS" />
+<link rel="preconnect" href="https://jjlevqwwxmmefcbnixoh.supabase.co" crossorigin />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800;900&amp;family=Tajawal:wght@400;500;700&amp;display=swap" />
@@ -28,6 +29,7 @@
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 <style>
 body{margin:0;background:#22201E;}
+@media (max-width:767px){.ls-stage .ls-orb,.ls-stage .ls-sweep{animation:none}.ls-stage .ls-orb{filter:blur(35px)}}
 
 /* ===== خلفية متحركة للصفحة الرئيسية ===== */
 .ls-stage{position:absolute;inset:0;overflow:hidden;pointer-events:none}
@@ -339,7 +341,7 @@ let IMAGE_COLUMNS_SUPPORTED = false;
 async function loadProductsFromDB() {
     const fetchAll = async (query) => {
         const out = [];
-        let batchSize = 250;
+        let batchSize = 500;
         while (true) {
             let batch;
             try {
@@ -1719,10 +1721,26 @@ function CustomersSection() {
     const { t } = React.useContext(StoreLanguage);
     const [photos, setPhotos] = useState([]);
     const [open, setOpen] = useState(null);
+    const sectionRef = useRef(null);
+    const [requested, setRequested] = useState(false);
     useEffect(() => {
         let alive = true;
-        fetchCustomerPhotos().then(list => { if (alive) setPhotos(list); }).catch(() => {});
-        return () => { alive = false; };
+        const load = () => fetchCustomerPhotos()
+            .then(list => { if (alive) setPhotos(list); })
+            .catch(() => {})
+            .finally(() => { if (alive) setRequested(true); });
+        let observer;
+        if (typeof IntersectionObserver === "function" && sectionRef.current) {
+            observer = new IntersectionObserver(entries => {
+                if (!entries.some(entry => entry.isIntersecting)) return;
+                observer.disconnect();
+                load();
+            }, { rootMargin: "320px" });
+            observer.observe(sectionRef.current);
+        } else {
+            load();
+        }
+        return () => { alive = false; observer?.disconnect(); };
     }, []);
     useEffect(() => {
         if (!open) return;
@@ -1730,7 +1748,7 @@ function CustomersSection() {
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
     }, [open]);
-    if (!photos.length) return null;
+    if (!photos.length) return requested ? null : React.createElement("div", { ref: sectionRef, className: "h-px", "aria-hidden": "true" });
     return React.createElement("section", { className: "relative px-5 pb-24 max-w-5xl mx-auto" },
         React.createElement("div", { className: "text-center mb-8" },
             React.createElement("p", { className: "font-body text-[#9A7B12] text-xs tracking-[0.3em] mb-3" }, t("صور حقيقية")),
@@ -1821,7 +1839,7 @@ function LandingView({ products, stockReady, onPick }) {
     useReveal();
     const [showHeroVideo, setShowHeroVideo] = useState(false);
     useEffect(() => {
-        const media = window.matchMedia("(prefers-reduced-motion: no-preference)");
+        const media = window.matchMedia("(min-width: 768px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
         const connection = navigator.connection;
         let timer;
         const update = () => {
@@ -1932,8 +1950,8 @@ function LandingView({ products, stockReady, onPick }) {
                 STORY.map((s, i) => React.createElement("div", {
                     key: i,
                     className: `rv rv-d${i + 1} relative overflow-hidden rounded-2xl ring-1 ring-[#C9A227]/40 min-h-[360px] md:min-h-[420px] flex flex-col justify-end transition-all hover:ring-[#C9A227]`,
-                    style: { backgroundImage: `url(${STORY_IMAGES[i].src})`, backgroundSize: "cover", backgroundPosition: STORY_IMAGES[i].pos }
                 },
+                    React.createElement("img", { src: STORY_IMAGES[i].src, alt: "", loading: "lazy", decoding: "async", className: "absolute inset-0 h-full w-full object-cover", style: { objectPosition: STORY_IMAGES[i].pos } }),
                     React.createElement("div", { className: "absolute inset-0 bg-gradient-to-t from-[#14110F]/95 via-[#14110F]/62 to-[#14110F]/8" }),
                     React.createElement("div", { className: "relative p-7" },
                         React.createElement("div", { className: "font-display font-black text-5xl text-[#C9A227]/75 leading-none mb-4" }, `0${i + 1}`),
@@ -2155,7 +2173,7 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
                         style: { backgroundColor: art.bg }
                     },
                         picks.length
-                            ? React.createElement("span", { className: "ls-sec-photos n" + picks.length }, picks.map(p => React.createElement("img", { key: p.id, src: p.thumbUrl || p.fullUrl, alt: "", loading: "eager", decoding: "async" })))
+                            ? React.createElement("span", { className: "ls-sec-photos n" + picks.length }, picks.map(p => React.createElement("img", { key: p.id, src: p.thumbUrl || p.fullUrl, alt: "", loading: "lazy", decoding: "async" })))
                             : React.createElement("span", { className: "ls-sec-photos n1" }, React.createElement("img", { src: MEN_SECTION_COVERS[name] || MEN_SECTION_COVERS["نسخة اللاعبين"], alt: "", decoding: "async" })),
                         React.createElement("span", { className: "ls-sec-name font-display", style: { backgroundColor: art.bg, "--c": art.bg } }, t(name)));
                 }))(pickSectionPhotos(genderProducts)))
