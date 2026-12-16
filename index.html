@@ -2986,8 +2986,14 @@ function App() {
             React.createElement("div", { className: "font-bold mb-1" }, "لم يتم الحفظ في قاعدة البيانات"),
             React.createElement("div", { className: "text-xs opacity-90 break-words" }, saveError),
             React.createElement("button", { onClick: () => setSaveError(null), className: "mt-3 text-xs bg-red-900 hover:bg-red-800 rounded-lg px-3 py-1.5" }, "إغلاق")),
-        !adminRoute && React.createElement("div", { className: "bg-[#22201E] text-[#F5F3F0] px-4 py-2 text-center text-sm" },
-            React.createElement("button", { type: "button", onClick: () => setShowWallet(true), className: "font-bold text-[#E2C363]" }, t("محفظتي"))),
+        !adminRoute && React.createElement("div", { className: "flex justify-center bg-[#22201E] px-4 py-3" },
+            React.createElement("button", {
+                type: "button", onClick: () => setShowWallet(true), "aria-haspopup": "dialog",
+                className: "flex w-full max-w-sm flex-col items-center gap-1 rounded-xl border border-[#C9A227]/50 bg-[#332F2B] px-4 py-2.5 font-body text-center hover:border-[#E2C363]"
+            },
+                React.createElement("span", { className: "text-base font-bold text-[#E2C363]" }, isEnglish ? "My wallet" : "محفظتي"),
+                React.createElement("span", { className: "text-xs font-normal text-[#F5F3F0]" },
+                    isEnglish ? "Earn 10% store credit on every purchase" : "احصل على 10% رصيد لكل شراء"))),
         !adminRoute && showWallet && React.createElement(WalletPanel, { onClose: () => setShowWallet(false) }),
         adminRoute && !isOwner
             ? React.createElement(OwnerLogin, { checking: checkingOwner, onSignedIn: handleOwnerSignedIn, onBack: goToStore })
