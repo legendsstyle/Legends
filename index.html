@@ -1470,6 +1470,10 @@ function WalletPanel({ onClose, onAccount }) {
     const { formatPrice, t } = React.useContext(StoreLanguage);
     const [profile, setProfile] = useState(null);
     const [register, setRegister] = useState(false);
+    const [recover, setRecover] = useState(false);
+    const [resetCode, setResetCode] = useState("");
+    const [confirmPassword, setConfirmPassword] = useState("");
+    const [notice, setNotice] = useState("");
     const [name, setName] = useState("");
     const [phone, setPhone] = useState("");
     const [password, setPassword] = useState("");
@@ -1478,7 +1482,10 @@ function WalletPanel({ onClose, onAccount }) {
     useEffect(() => {
         const token = walletToken();
         if (!token) return;
-        walletRequest("profile", { p_token: token }).then(setProfile)
+        walletRequest("profile", { p_token: token }).then(result => {
+            if (!result) { localStorage.removeItem(WALLET_SESSION_KEY); setProfile(null); }
+            else setProfile(result);
+        })
             .catch(() => setError("تعذّر تحميل المحفظة."))
             .finally(() => setBusy(false));
     }, []);
@@ -1486,7 +1493,17 @@ function WalletPanel({ onClose, onAccount }) {
         event.preventDefault();
         setBusy(true);
         setError("");
+        setNotice("");
         try {
+            if (recover) {
+                if (password !== confirmPassword) throw new Error(t("كلمتا المرور غير متطابقتين."));
+                const result = await walletRequest("reset_password", { p_phone: phone, p_code: resetCode, p_password: password });
+                if (!result?.ok) throw new Error(result?.error || t("تعذّر استرجاع الحساب."));
+                localStorage.removeItem(WALLET_SESSION_KEY);
+                setRecover(false); setPassword(""); setConfirmPassword(""); setResetCode("");
+                setNotice(t("تم تغيير كلمة المرور. سجّل دخولك بكلمة المرور الجديدة."));
+                return;
+            }
             const result = await walletRequest("login", {
                 p_phone: phone, p_password: password, p_name: register ? name : null
             });
@@ -1518,19 +1535,27 @@ function WalletPanel({ onClose, onAccount }) {
             h("div", { className: "flex justify-between items-center" },
                 h("h2", { className: "font-bold text-lg" }, t("محفظتي")),
                 h("button", { type: "button", onClick: onClose, "aria-label": t("إغلاق") }, h(X, { size: 20 }))),
-            error && h("p", { role: "alert", className: "text-sm text-[#F2B8B8]" }, error),
+            error && h("p", { role: "alert", className: "text-sm text-[#F2B8B8]" }, t(error)),
+            notice && h("p", { role: "status", className: "text-sm text-[#6EE7A8]" }, notice),
             profile ? h("div", { className: "space-y-3" },
                 h("p", null, profile.name),
                 h("p", { className: "text-xl font-bold text-[#C9A227]" }, formatPrice(Number(profile.balance).toFixed(3))),
                 h("p", { className: "text-sm" }, t("ينضاف ١٠٪ من قيمة المنتجات المدفوعة بعد تسليم الطلب.")),
                 h("button", { type: "button", disabled: busy, onClick: logout, className: button }, t("تسجيل الخروج")))
             : h("form", { onSubmit: submit, className: "space-y-3" },
-                register && input("الاسم الكامل", { value: name, autoComplete: "name", maxLength: 100, onChange: e => setName(e.target.value) }),
+                recover && h("div", { className: "space-y-2" },
+                    h("h3", { className: "font-bold" }, t("استرجاع الحساب")),
+                    h("p", { className: "text-sm text-[#C4BDB4]" }, t("تواصل معنا من رقم واتساب المسجّل وبعد التحقق بنرسل لك رمز الاسترجاع. صالح 15 دقيقة.")),
+                    h("a", { href: "https://wa.me/" + STORE_WHATSAPP + "?text=" + encodeURIComponent(t("السلام عليكم، نسيت كلمة مرور حسابي في المتجر وأريد استرجاعه.")), target: "_blank", rel: "noopener noreferrer", className: "block text-[#6EE7A8] underline text-sm font-bold" }, t("طلب رمز عبر واتساب"))),
+                register && !recover && input("الاسم الكامل", { value: name, autoComplete: "name", maxLength: 100, onChange: e => setName(e.target.value) }),
                 input("رقم الجوال", { type: "tel", value: phone, autoComplete: "tel", maxLength: 20, onChange: e => setPhone(e.target.value) }),
-                input("كلمة المرور", { type: "password", value: password, minLength: 8, maxLength: 72, autoComplete: register ? "new-password" : "current-password", onChange: e => setPassword(e.target.value) }),
-                h("button", { type: "submit", className: button, disabled: busy }, t(register ? "إنشاء حساب" : "تسجيل الدخول")),
-                h("button", { type: "button", className: "block underline text-sm", onClick: () => { setRegister(!register); setError(""); } },
-                    t(register ? "عندي حساب" : "إنشاء حساب")))));
+                recover && input("رمز الاسترجاع", { value: resetCode, dir: "ltr", autoComplete: "off", maxLength: 32, onChange: e => setResetCode(e.target.value.trim()) }),
+                input(recover ? "كلمة المرور الجديدة" : "كلمة المرور", { type: "password", value: password, minLength: 8, maxLength: 72, autoComplete: register || recover ? "new-password" : "current-password", onChange: e => setPassword(e.target.value) }),
+                recover && input("تأكيد كلمة المرور الجديدة", { type: "password", value: confirmPassword, minLength: 8, maxLength: 72, autoComplete: "new-password", onChange: e => setConfirmPassword(e.target.value) }),
+                h("button", { type: "submit", className: button, disabled: busy }, t(recover ? "تغيير كلمة المرور" : register ? "إنشاء حساب" : "تسجيل الدخول")),
+                !register && !recover && h("button", { type: "button", className: "block underline text-sm text-[#C9A227]", disabled: busy, onClick: () => { setRecover(true); setPassword(""); setError(""); setNotice(""); } }, t("نسيت كلمة المرور؟")),
+                h("button", { type: "button", className: "block underline text-sm", disabled: busy, onClick: () => { if (recover) {setRecover(false); setRegister(false); setResetCode(""); setConfirmPassword("");} else setRegister(!register); setPassword(""); setError(""); setNotice(""); } },
+                    t(recover || register ? "عندي حساب" : "إنشاء حساب")))));
 }
 
 function CheckoutModal({ cart, onClose, onSubmit }) {
@@ -2397,6 +2422,41 @@ function TeamAudit({products,saveProducts}) {
       h("div",{className:"space-y-2"},visible.slice(current*50,current*50+50).map(p=>h("label",{key:p.id,className:"flex items-center gap-3 bg-[#2A2724] rounded-xl p-2"},h("input",{type:"checkbox",checked:selected.has(p.id),disabled:busy,onChange:e=>choose([p.id],e.target.checked)}),h(CatalogImage,{product:p,className:"w-14 h-14 shrink-0 object-contain rounded"}),h("div",{className:"flex-1 min-w-0"},h("div",{className:"font-bold"},p.name),h("small",null,p.category+" | "+p.id),h("div",{className:"text-[#EBD79A] text-sm"},(productTeam(p)||"غير مصنف")+(p.teamGroup?" — يدوي":" — تلقائي")),h("small",null,p.variants.map(v=>v.size+" / "+v.color+": "+v.stock).join(" · ")))))),
       h("div",{className:"flex items-center gap-3"},h("button",{className:field,disabled:current===0||busy,onClick:()=>setPage(current-1)},"السابق"),h("span",null,(current+1)+" / "+pages),h("button",{className:field,disabled:current+1>=pages||busy,onClick:()=>setPage(current+1)},"التالي")));
 }
+function PasswordRecoveryAdmin() {
+    const h = React.createElement;
+    const [phone, setPhone] = useState("");
+    const [verified, setVerified] = useState(false);
+    const [result, setResult] = useState(null);
+    const [busy, setBusy] = useState(false);
+    const [status, setStatus] = useState("");
+    async function issue(e) {
+        e.preventDefault();
+        if (!verified || busy) return;
+        setBusy(true); setResult(null); setStatus("");
+        try {
+            const r = await sbRequest("rpc/wallet_admin_issue_reset", { method: "POST", body: JSON.stringify({ p_phone: phone }) });
+            const data = await r.json();
+            if (data.error || !data.code) throw new Error(data.error || "تعذّر توليد الرمز");
+            setResult(data);
+            setVerified(false);
+        } catch (e) { setStatus(e.message); }
+        finally { setBusy(false); }
+    }
+    const message = result ? "رمز استرجاع حسابك في متجر الأساطير: " + result.code + "\nصالح 15 دقيقة ولمرة واحدة. افتح نسيت كلمة المرور في الموقع وأدخل الرمز واختر كلمة مرور جديدة. لا تشارك الرمز مع أي شخص." : "";
+    return h("div", { className: "max-w-lg space-y-4 bg-[#2A2724] rounded-xl p-5 text-[#F5F3F0]" },
+        h("h2", { className: "font-bold text-lg" }, "استرجاع الحسابات"),
+        h("p", { className: "text-sm text-[#C4BDB4]" }, "تحقق من أن رسالة واتساب واردة من الرقم المسجّل ومن ملكية الحساب (مثلاً تفاصيل طلب سابق). إذا لم تتأكد، لا تصدر رمزاً."),
+        h("form", { onSubmit: issue, className: "space-y-3" },
+            h("label", { className: "block space-y-1" }, "رقم الزبون", h("input", { className: walletField, type: "tel", required: true, maxLength: 20, value: phone, disabled: busy, onChange: e => {setPhone(e.target.value); setResult(null); setVerified(false);setStatus("");} })),
+            h("label", { className: "flex gap-2 items-start text-sm" }, h("input", { type: "checkbox", checked: verified, disabled: busy, onChange: e => setVerified(e.target.checked) }), "تأكدت من هوية صاحب الحساب ورقم واتساب المسجّل"),
+            h("button", { type: "submit", disabled: busy || !verified, className: "rounded-lg bg-[#F5F3F0] text-[#22201E] px-4 py-2 font-bold disabled:opacity-50" }, busy ? "جاري التوليد..." : "توليد رمز الاسترجاع")),
+        status && h("p", { role: "status", className: "text-sm" }, status),
+        result && h("div", { className: "space-y-3 border-t border-[#3A3632] pt-3" },
+            h("p", { className: "text-sm" }, "الرمز صالح 15 دقيقة ولمرة واحدة. إرسال رمز جديد يلغي السابق."),
+            h("input", { readOnly: true, dir: "ltr", value: result.code, className: walletField, "aria-label": "رمز الاسترجاع", onFocus: e => e.target.select() }),
+            h("button", { type: "button", className: "block underline text-[#C9A227]", onClick: async () => { try { await navigator.clipboard.writeText(message); setStatus("تم نسخ الرسالة، أرسلها للزبون في المحادثة التي تحققت منها."); } catch {setStatus("انسخ الرمز من الخانة يدوياً.");} } }, "نسخ رسالة الاسترجاع"),
+            h("p", { className: "text-xs text-[#C4BDB4]" }, "أرسل الرمز فقط للمحادثة التي تحققت منها. لا تطلب كلمة مرور الزبون.")));
+}
 function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts, onExit, onSignOut, onError }) {
     const [tab, setTab] = useState("overview");
     const [editing, setEditing] = useState(null);
@@ -2475,13 +2535,14 @@ function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts
                     React.createElement("button", { onClick: onExit, className: "text-sm text-[#A8A29A] flex items-center gap-1 whitespace-nowrap" },
                         React.createElement(ChevronLeft, { size: 16 }),
                         " \u0631\u062C\u0648\u0639 \u0644\u0644\u0645\u062A\u062C\u0631"))),
-            React.createElement("div", { className: "max-w-5xl mx-auto px-4 flex flex-wrap gap-1 pb-2" }, [["overview", "نظرة عامة", LayoutGrid], ["products", "المنتجات", Package], ["orders", "الطلبات", ClipboardList], ["teams", "مراجعة الفرق", LayoutGrid], ["customers", "صور الزبائن", Plus], ["visitors", "الزوار", LayoutGrid]].map(([id, label, Icon]) => (React.createElement("button", { key: id, onClick: () => setTab(id), className: `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-bold ${tab === id ? "bg-[#F5F3F0] text-[#22201E]" : "text-[#A8A29A]"}` },
+            React.createElement("div", { className: "max-w-5xl mx-auto px-4 flex flex-wrap gap-1 pb-2" }, [["overview", "نظرة عامة", LayoutGrid], ["products", "المنتجات", Package], ["orders", "الطلبات", ClipboardList], ["teams", "مراجعة الفرق", LayoutGrid], ["customers", "صور الزبائن", Plus], ["recovery", "استرجاع الحسابات", LayoutGrid], ["visitors", "الزوار", LayoutGrid]].map(([id, label, Icon]) => (React.createElement("button", { key: id, onClick: () => setTab(id), className: `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-bold ${tab === id ? "bg-[#F5F3F0] text-[#22201E]" : "text-[#A8A29A]"}` },
                 React.createElement(Icon, { size: 14 }),
                 " ",
                 label))))),
         React.createElement("div", { className: "max-w-5xl mx-auto px-4 py-6" },
             tab === "teams" && React.createElement(TeamAudit,{products,saveProducts}),
             tab === "customers" && React.createElement(CustomerPhotosAdmin, null),
+            tab === "recovery" && React.createElement(PasswordRecoveryAdmin, null),
             tab === "visitors" && React.createElement(VisitorsAdmin, { products }),
             tab === "overview" && (React.createElement("div", { className: "space-y-6" },
                 React.createElement("div", { className: "grid grid-cols-2 md:grid-cols-4 gap-3" },
@@ -2825,6 +2886,19 @@ const ENGLISH_LABELS = {
     "إنشاء الحساب": "Create account",
     "البريد الإلكتروني": "Email",
     "كلمة المرور": "Password",
+    "نسيت كلمة المرور؟": "Forgot password?",
+    "استرجاع الحساب": "Recover account",
+    "تواصل معنا من رقم واتساب المسجّل وبعد التحقق بنرسل لك رمز الاسترجاع. صالح 15 دقيقة.": "Contact us from your registered WhatsApp number. After verification, we will send a recovery code valid for 15 minutes.",
+    "السلام عليكم، نسيت كلمة مرور حسابي في المتجر وأريد استرجاعه.": "Hello, I forgot my store account password and need to recover it.",
+    "طلب رمز عبر واتساب": "Request code via WhatsApp",
+    "رمز الاسترجاع": "Recovery code",
+    "كلمة المرور الجديدة": "New password",
+    "تأكيد كلمة المرور الجديدة": "Confirm new password",
+    "تغيير كلمة المرور": "Change password",
+    "كلمتا المرور غير متطابقتين.": "Passwords do not match.",
+    "تعذّر استرجاع الحساب.": "Could not recover account.",
+    "تم تغيير كلمة المرور. سجّل دخولك بكلمة المرور الجديدة.": "Password changed. Sign in with your new password.",
+    "رمز الاسترجاع غير صحيح أو انتهت صلاحيته.": "Recovery code is invalid or expired.",
     "كلمة المرور (٦ أحرف على الأقل)": "Password (at least 6 characters)",
     "كلمة المرور ضعيفة — ٦ أحرف على الأقل.": "Password is too weak — at least 6 characters.",
     "أرسلنا لك رابط تأكيد على إيميلك. افتحه، وبعدين سجّل دخول.": "We sent a confirmation link to your email. Open it, then sign in.",
