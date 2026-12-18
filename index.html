@@ -42,6 +42,16 @@
 </style>
 <style>
 body{margin:0;background:#22201E;}
+/* Wallet activation: lightweight bilingual call-to-action, without adding dependencies. */
+.wallet-promo{display:flex;flex-direction:column;align-items:stretch;gap:5px;width:100%;max-width:384px;text-align:center;background:#332F2B;border:1px solid #C9A22785;border-radius:14px;padding:12px 15px;color:#F5F3F0;font-family:Tajawal,Arial,sans-serif;cursor:pointer}
+.wallet-promo:hover{border-color:#E2C363}
+.wallet-promo:focus-visible{outline:2px solid #E2C363;outline-offset:3px}
+.wallet-promo-title{color:#E2C363;font-size:17px;font-weight:700;line-height:1.3}
+.wallet-promo-main{font-size:14px;font-weight:700;line-height:1.55}
+.wallet-promo-note{color:#D2CBC2;font-size:12px;font-weight:400;line-height:1.5}
+.wallet-promo-cta{display:block;margin-top:4px;padding:8px 10px;background:#C9A227;color:#22201E;border-radius:9px;font-size:13px;font-weight:700;line-height:1.4}
+.wallet-promo-checkout{max-width:none;padding:10px 12px;gap:4px}
+.wallet-promo-checkout .wallet-promo-title{font-size:15px}
 @media (max-width:767px){.ls-stage .ls-orb,.ls-stage .ls-sweep{animation:none}.ls-stage .ls-orb{filter:blur(35px)}}
 
 /* ===== خلفية متحركة للصفحة الرئيسية ===== */
@@ -1537,6 +1547,21 @@ const WALLET_SESSION_KEY = "legends-wallet-session";
 function walletToken() {
     try { return localStorage.getItem(WALLET_SESSION_KEY); } catch { return null; }
 }
+function setWalletSession(token) {
+    if (token) localStorage.setItem(WALLET_SESSION_KEY, token);
+    else localStorage.removeItem(WALLET_SESSION_KEY);
+    window.dispatchEvent(new CustomEvent("legends-wallet-session-change", { detail: Boolean(token) }));
+}
+function WalletPromo({ active, onOpen, checkout = false }) {
+    const h = React.createElement;
+    const { t } = React.useContext(StoreLanguage);
+    return h("button", { type: "button", "aria-haspopup": "dialog", onClick: onOpen,
+        className: "wallet-promo" + (checkout ? " wallet-promo-checkout" : "") },
+        h("span", { className: "wallet-promo-title" }, t(active && checkout ? "محفظتك مفعّلة" : "محفظتي")),
+        h("span", { className: "wallet-promo-main" }, t(active ? "تحصل على 10% كاش باك مع كل طلب" : "سجّل دخولك واحصل على 10% كاش باك مع كل طلب")),
+        h("span", { className: "wallet-promo-note" }, t("رصيدك ينضاف بعد استلام طلبك، وتقدر تستخدمه ف طلبك الجاي.")),
+        h("span", { className: "wallet-promo-cta" }, t(active ? "عرض رصيدي" : "سجّل دخولك وفعّل محفظتك")));
+}
 async function walletRequest(action, body) {
     const result = await sbRequest("rpc/wallet_" + action, {
         method: "POST", _anon: true, body: JSON.stringify(body)
@@ -1562,8 +1587,9 @@ function WalletPanel({ onClose, onAccount }) {
         const token = walletToken();
         if (!token) return;
         walletRequest("profile", { p_token: token }).then(result => {
-            if (!result) { localStorage.removeItem(WALLET_SESSION_KEY); setProfile(null); }
-            else setProfile(result);
+            if (walletToken() !== token) return;
+            if (!result) { setWalletSession(null); setProfile(null); onAccount?.(null); }
+            else { setProfile(result); onAccount?.({ ...result, token }); }
         })
             .catch(() => setError("تعذّر تحميل المحفظة."))
             .finally(() => setBusy(false));
@@ -1578,7 +1604,7 @@ function WalletPanel({ onClose, onAccount }) {
                 if (password !== confirmPassword) throw new Error(t("كلمتا المرور غير متطابقتين."));
                 const result = await walletRequest("reset_password", { p_phone: phone, p_code: resetCode, p_password: password });
                 if (!result?.ok) throw new Error(result?.error || t("تعذّر استرجاع الحساب."));
-                localStorage.removeItem(WALLET_SESSION_KEY);
+                setWalletSession(null);
                 setRecover(false); setPassword(""); setConfirmPassword(""); setResetCode("");
                 setNotice(t("تم تغيير كلمة المرور. سجّل دخولك بكلمة المرور الجديدة."));
                 return;
@@ -1587,7 +1613,7 @@ function WalletPanel({ onClose, onAccount }) {
                 p_phone: phone, p_password: password, p_name: register ? name : null
             });
             if (result.error) throw new Error(result.error);
-            localStorage.setItem(WALLET_SESSION_KEY, result.token);
+            setWalletSession(result.token);
             setPassword("");
             setProfile(result);
             onAccount?.(result);
@@ -1600,7 +1626,7 @@ function WalletPanel({ onClose, onAccount }) {
         setError("");
         try {
             await walletRequest("logout", { p_token: walletToken() });
-            localStorage.removeItem(WALLET_SESSION_KEY);
+            setWalletSession(null);
             setProfile(null);
             onAccount?.(null);
         } catch (e) { setError(e.message); }
@@ -1622,6 +1648,7 @@ function WalletPanel({ onClose, onAccount }) {
                 h("p", { className: "text-sm" }, t("ينضاف ١٠٪ من قيمة المنتجات المدفوعة بعد تسليم الطلب.")),
                 h("button", { type: "button", disabled: busy, onClick: logout, className: button }, t("تسجيل الخروج")))
             : h("form", { onSubmit: submit, className: "space-y-3" },
+                !recover && h("p", { className: "text-sm text-[#C4BDB4]" }, t("سجّل دخولك أو أنشئ حساب عشان تفعّل محفظتك وتكسب الكاش باك قبل الطلب.")),
                 recover && h("div", { className: "space-y-2" },
                     h("h3", { className: "font-bold" }, t("استرجاع الحساب")),
                     h("p", { className: "text-sm text-[#C4BDB4]" }, t("تواصل معنا من رقم واتساب المسجّل وبعد التحقق بنرسل لك رمز الاسترجاع. صالح 15 دقيقة.")),
@@ -1643,6 +1670,7 @@ function CheckoutModal({ cart, onClose, onSubmit }) {
     const [form, setForm] = useState({ name: saved.name || "", phone: saved.phone || "", city: saved.city || "", delivery: saved.delivery || "", notes: "" });
     const [saveData, setSaveData] = useState(true);
     const [account, setAccount] = useState(null);
+    const [checkingWallet, setCheckingWallet] = useState(() => Boolean(walletToken()));
     const [showWallet, setShowWallet] = useState(false);
     const [useBalance, setUseBalance] = useState(false);
     const [submitting, setSubmitting] = useState(false);
@@ -1657,15 +1685,17 @@ function CheckoutModal({ cart, onClose, onSubmit }) {
         if (!token) return;
         let active = true;
         walletRequest("profile", { p_token: token }).then(profile => {
-            if (active && profile) applyWallet({ ...profile, token });
-        }).catch(() => {});
+            if (!active || walletToken() !== token) return;
+            if (profile) applyWallet({ ...profile, token });
+            else setWalletSession(null);
+        }).catch(() => {}).finally(() => { if (active) setCheckingWallet(false); });
         return () => { active = false; };
     }, []);
     const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
     const phone = normalizeOmaniPhone(form.phone);
     const validPhone = isValidOmaniPhone(phone);
     const city = form.city.trim();
-    const canSubmit = Boolean(form.name.trim() && validPhone && city && form.delivery);
+    const canSubmit = !checkingWallet && Boolean(form.name.trim() && validPhone && city && form.delivery);
     const walletCredit = useBalance && account ? Math.min(total, Number(account.balance)) : 0;
     return (React.createElement("div", { className: "fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4", onClick: onClose },
         React.createElement("div", { className: "bg-[#2A2724] rounded-2xl max-w-md w-full ring-1 ring-[#3A3632] font-body", onClick: e => e.stopPropagation() },
@@ -1675,8 +1705,7 @@ function CheckoutModal({ cart, onClose, onSubmit }) {
                     React.createElement(X, { size: 20 }))),
             React.createElement("div", { className: "p-4 space-y-3 max-h-[75dvh] overflow-auto" },
                 showWallet && React.createElement(WalletPanel, { onClose: () => setShowWallet(false), onAccount: applyWallet }),
-                React.createElement("button", { type: "button", onClick: () => setShowWallet(true), className: "text-sm text-[#C9A227] underline" },
-                    t(account ? "محفظتي" : "ادخل محفظتك واكسب ١٠٪")),
+                React.createElement(WalletPromo, { active: Boolean(account), checkout: true, onOpen: () => setShowWallet(true) }),
                 account && Number(account.balance) > 0 && React.createElement("label", { className: "flex items-center gap-2 text-sm text-[#F5F3F0]" },
                     React.createElement("input", { type: "checkbox", checked: useBalance, onChange: e => setUseBalance(e.target.checked) }),
                     t("استخدم رصيدي") + " · " + formatPrice(Number(account.balance).toFixed(3))),
@@ -2966,6 +2995,19 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 }
 /* ============ التطبيق الرئيسي ============ */
 const ENGLISH_LABELS = {
+    "محفظتي": "My wallet",
+    "إنشاء حساب": "Create account",
+    "عندي حساب": "I already have an account",
+    "تسجيل الخروج": "Sign out",
+    "استخدم رصيدي": "Use my balance",
+    "ينضاف ١٠٪ من قيمة المنتجات المدفوعة بعد تسليم الطلب.": "10% of the amount paid for products is added after delivery.",
+    "محفظتك مفعّلة": "Your wallet is active",
+    "تحصل على 10% كاش باك مع كل طلب": "Earn 10% cashback on every order",
+    "سجّل دخولك واحصل على 10% كاش باك مع كل طلب": "Sign in and earn 10% cashback on every order",
+    "رصيدك ينضاف بعد استلام طلبك، وتقدر تستخدمه ف طلبك الجاي.": "Credit is added after delivery and can be used on your next order.",
+    "عرض رصيدي": "View my balance",
+    "سجّل دخولك وفعّل محفظتك": "Sign in and activate your wallet",
+    "سجّل دخولك أو أنشئ حساب عشان تفعّل محفظتك وتكسب الكاش باك قبل الطلب.": "Sign in or create an account to activate your wallet and earn cashback before ordering.",
     "حدد فريقك": "Choose your team",
     "نفذ": "Sold out",
     "آخر قطعة": "Last one",
@@ -3189,6 +3231,19 @@ function readCatalogHash(hash) {
 
 function App() {
     const [showWallet, setShowWallet] = useState(false);
+    const [walletActive, setWalletActive] = useState(false);
+    useEffect(() => {
+        let alive = true;
+        const changed = event => setWalletActive(Boolean(event.detail));
+        window.addEventListener("legends-wallet-session-change", changed);
+        const token = walletToken();
+        if (token) walletRequest("profile", { p_token: token }).then(profile => {
+            if (!alive || walletToken() !== token) return;
+            if (profile) setWalletActive(true);
+            else setWalletSession(null);
+        }).catch(() => {});
+        return () => { alive = false; window.removeEventListener("legends-wallet-session-change", changed); };
+    }, []);
     const [language, setLanguage] = useState(() => {
         try { return localStorage.getItem("legends-language") === "en" ? "en" : "ar"; }
         catch { return "ar"; }
@@ -3319,13 +3374,7 @@ function App() {
             React.createElement("div", { className: "text-xs opacity-90 break-words" }, saveError),
             React.createElement("button", { onClick: () => setSaveError(null), className: "mt-3 text-xs bg-red-900 hover:bg-red-800 rounded-lg px-3 py-1.5" }, "إغلاق")),
         !adminRoute && React.createElement("div", { className: "flex justify-center bg-[#22201E] px-4 py-3" },
-            React.createElement("button", {
-                type: "button", onClick: () => setShowWallet(true), "aria-haspopup": "dialog",
-                className: "flex w-full max-w-sm flex-col items-center gap-1 rounded-xl border border-[#C9A227]/50 bg-[#332F2B] px-4 py-2.5 font-body text-center hover:border-[#E2C363]"
-            },
-                React.createElement("span", { className: "text-base font-bold text-[#E2C363]" }, isEnglish ? "My wallet" : "محفظتي"),
-                React.createElement("span", { className: "text-xs font-normal text-[#F5F3F0]" },
-                    isEnglish ? "Earn 10% store credit on every purchase" : "احصل على 10% رصيد لكل شراء"))),
+            React.createElement(WalletPromo, { active: walletActive, onOpen: () => setShowWallet(true) })),
         !adminRoute && showWallet && React.createElement(WalletPanel, { onClose: () => setShowWallet(false) }),
         adminRoute && !isOwner
             ? React.createElement(OwnerLogin, { checking: checkingOwner, onSignedIn: handleOwnerSignedIn, onBack: goToStore })
