@@ -1149,7 +1149,7 @@ function LockerRow({ groups, indexOf, onPick, paused, reverse, rowIndex }) {
     const pause = () => { lastTouch.current = Date.now(); };
     useEffect(() => {
         const sc = scroller.current; if (!sc) return;
-        if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        if (window.matchMedia && matchMedia("(max-width: 767px), (pointer: coarse), (prefers-reduced-motion: reduce)").matches) return;
         let raf = 0, dir = reverse ? 1 : -1, hovering = false, carry = 0, onScreen = false;
         const enter = e => { if (e.pointerType === "mouse") hovering = true; }, leave = () => { hovering = false; pause(); };
         sc.addEventListener("pointerenter", enter); sc.addEventListener("pointerleave", leave);
@@ -1198,13 +1198,51 @@ function LockerRow({ groups, indexOf, onPick, paused, reverse, rowIndex }) {
         React.createElement("button", { type: "button", onClick: () => go(-1), "aria-label": isEnglish ? "Previous" : "السابق", className: "ls-locker-btn ls-prev" }, isEnglish ? "‹" : "›"),
         React.createElement("button", { type: "button", onClick: () => go(1), "aria-label": isEnglish ? "Next" : "التالي", className: "ls-locker-btn ls-next" }, isEnglish ? "›" : "‹"));
 }
+// Keep the locker design, but mount just one page of hangers on phones.
+const LOCKER_PAGE_SIZE = 24;
+function lockerPageGroups(groups, page, pageSize) {
+    let skip = page * pageSize, remaining = pageSize;
+    const result = [];
+    for (const group of groups) {
+        if (remaining <= 0) break;
+        if (skip >= group.items.length) { skip -= group.items.length; continue; }
+        const items = group.items.slice(skip, skip + remaining);
+        if (items.length) result.push({ ...group, items });
+        remaining -= items.length;
+        skip = 0;
+    }
+    return result;
+}
 function LockerRoom({ products, onOpen, paused = false }) {
     const { t, isEnglish, formatPrice } = React.useContext(StoreLanguage);
     const [focus, setFocus] = useState(null);
-    const groups = useMemo(() => groupByTeam(products, isEnglish), [products, isEnglish]);
+    const [compact, setCompact] = useState(() => window.matchMedia("(max-width: 767px), (pointer: coarse)").matches);
+    const [page, setPage] = useState(0);
+    useEffect(() => {
+        const query = window.matchMedia("(max-width: 767px), (pointer: coarse)");
+        const sync = () => setCompact(query.matches);
+        if (query.addEventListener) query.addEventListener("change", sync);
+        else query.addListener(sync);
+        return () => {
+            if (query.removeEventListener) query.removeEventListener("change", sync);
+            else query.removeListener(sync);
+        };
+    }, []);
+    const allGroups = useMemo(() => groupByTeam(products, isEnglish), [products, isEnglish]);
+    const pageCount = Math.max(1, Math.ceil(products.length / LOCKER_PAGE_SIZE));
+    const currentPage = Math.min(page, pageCount - 1);
+    const groups = useMemo(() => compact ? lockerPageGroups(allGroups, currentPage, LOCKER_PAGE_SIZE) : allGroups, [allGroups, compact, currentPage]);
+    const changePage = next => {
+        setFocus(null);
+        setPage(Math.max(0, Math.min(pageCount - 1, next)));
+    };
+    const pagination = compact && pageCount > 1 && React.createElement("nav", { className: "ls-page-nav", "aria-label": isEnglish ? "Product pages" : "صفحات المنتجات" },
+        React.createElement("button", { type: "button", disabled: currentPage === 0, onClick: () => changePage(currentPage - 1) }, isEnglish ? "Previous" : "السابق"),
+        React.createElement("span", { role: "status", "aria-live": "polite" }, (isEnglish ? "Page " : "صفحة ") + (currentPage + 1) + " / " + pageCount),
+        React.createElement("button", { type: "button", disabled: currentPage >= pageCount - 1, onClick: () => changePage(currentPage + 1) }, isEnglish ? "Next" : "التالي"));
     // نقسم الفرق على رفّين بالتوازن، عشان ما يكون فيه فراغ ولا زحمة
     const rows = useMemo(() => {
-        if (groups.length < 2 || products.length <= 8) return [groups]; // فريق واحد أو قسم صغير: رف واحد
+        if (groups.length < 2 || groups.reduce((sum, g) => sum + g.items.length, 0) <= 8) return [groups]; // فريق واحد أو قسم صغير: رف واحد
         const r = [[], []], n = [0, 0];
         groups.forEach(g => { const k = n[0] <= n[1] ? 0 : 1; r[k].push(g); n[k] += g.items.length; });
         return r;
@@ -1230,16 +1268,16 @@ function LockerRoom({ products, onOpen, paused = false }) {
     const ticker = isEnglish
         ? ["Player versions", "Shop by your size", "Delivery across Oman", "Order on WhatsApp"]
         : ["نسخة اللاعبين", "تسوّق حسب مقاسك", "توصيل لكل محافظات عُمان", "اطلب بسهولة عبر واتساب"];
-    return React.createElement("div", { className: "ls-locker" + (rows.length > 1 ? " two" : " one") + (paused ? " is-paused" : "") },
+    return React.createElement(React.Fragment, null, pagination, React.createElement("div", { className: "ls-locker" + (rows.length > 1 ? " two" : " one") + (paused ? " is-paused" : "") + (compact ? " is-compact" : "") },
         React.createElement("div", { className: "ls-locker-logo", "aria-hidden": "true" }),
         React.createElement("div", { className: "ls-rows", "aria-label": t("المنتجات") },
-            rows.map((g, k) => React.createElement(LockerRow, { key: k, rowIndex: k, groups: g, indexOf, onPick: i => onOpen(flat[i].p), paused, reverse: k === 1 }))),
+            rows.map((g, k) => React.createElement(LockerRow, { key: (compact ? currentPage : "all") + "-" + k, rowIndex: k, groups: g, indexOf, onPick: i => onOpen(flat[i].p), paused, reverse: k === 1 }))),
         React.createElement("svg", { width: 0, height: 0, style: { position: "absolute" }, "aria-hidden": "true" },
             React.createElement("defs", null,
                 React.createElement("linearGradient", { id: "ls-chrome", x1: 0, x2: 1 },
                     React.createElement("stop", { offset: 0, stopColor: "#7d8187" }), React.createElement("stop", { offset: .5, stopColor: "#f4f5f6" }), React.createElement("stop", { offset: 1, stopColor: "#8a8e94" })))),
         React.createElement("div", { className: "ls-ticker font-display", "aria-hidden": "true" },
-            React.createElement("div", null, [0, 1, 2, 3].flatMap(k => ticker.map((w, i) => React.createElement("span", { key: k + "-" + i }, w, React.createElement("i", null, "✦")))))));
+            React.createElement("div", null, [0, 1, 2, 3].flatMap(k => ticker.map((w, i) => React.createElement("span", { key: k + "-" + i }, w, React.createElement("i", null, "✦"))))))), pagination);
 }
 /* ============ عدّاد الزوار ============
    كل جهاز ينحسب مرة وحدة باليوم (والمنتج والقسم بعد)، بدون أي بيانات شخصية.
@@ -3190,6 +3228,21 @@ ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(
   .ls-card-nav{margin-top:10px}
 }
 @media (prefers-reduced-motion:reduce){.ls-shirt,.ls-hanger,.ls-tag{transition:none}.ls-ticker>div,.ls-focus-img,.ls-focus-shirt,.ls-card{animation:none}}
+
+.ls-page-nav{display:flex;align-items:center;justify-content:center;gap:12px;padding:10px 0;color:#F5F3F0;font-size:14px;font-family:inherit}
+.ls-page-nav button{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid #C9A227;background:#2A2724;color:#F1C64A;font-weight:700}
+.ls-page-nav button:disabled{opacity:.4;cursor:default}
+.ls-locker.is-compact .ls-ticker>div{animation:none}
+@media (max-width:767px),(pointer:coarse){
+ .ls-grid,.ls-orb,.ls-sweep,.ls-wheel,.ls-rise{animation:none!important}
+ .ls-rise{opacity:1;transform:none}
+ .ls-wheel{opacity:1}
+ .rv{opacity:1!important;transform:none!important;transition:none!important}
+ .men-section-landing>header,.catalog-light>header,.men-section-landing .ls-sec-name{-webkit-backdrop-filter:none;backdrop-filter:none}
+ .ls-pm-img,.ls-pm-shirt,.ls-pm-card{animation:none!important}
+ .ls-pm-overlay{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(14,12,11,.82)!important}
+ .ls-hanger,.ls-shirt{transition:none}
+}
 
 /* نافذة المنتج مثل فيديو العرض */
 .ls-pm-overlay{background:rgba(14,12,11,.55);-webkit-backdrop-filter:blur(14px) saturate(.85);backdrop-filter:blur(14px) saturate(.85)}
