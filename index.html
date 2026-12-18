@@ -361,9 +361,6 @@ async function loadProductsFromDB() {
     };
     const generation = ++fallbackGeneration;
     currentFallbackIds = new Set();
-    fetchAll("products_norm?select=id&image_url=is.null&order=id.asc")
-        .then(rows => { if (generation === fallbackGeneration) currentFallbackIds = new Set(rows.map(row => row.id)); })
-        .catch(() => {});
     let rows;
     const columnMissing = (e, names) => { const m = e instanceof Error ? e.message : String(e); return /42703|PGRST204/.test(m) && names.test(m); };
     const order = "&order=sort_order.asc,id.asc";
@@ -381,6 +378,13 @@ async function loadProductsFromDB() {
             rows = await fetchAll("products_norm?select=id,name,category,team_group,price,size_chart_url,variants(size,color,stock)" + order);
             OFFERS_SUPPORTED = false; IMAGE_COLUMNS_SUPPORTED = false;
         }
+    }
+    // No extra image lookup for the modern catalog: its cards already have Storage URLs.
+    // Older entries without a URL still use the existing bundled-image fallback.
+    if (rows.some(r => !httpsImageUrl(r.image_thumb) && !httpsImageUrl(r.image_full))) {
+        fetchAll("products_norm?select=id&image_url=is.null&order=id.asc")
+            .then(found => { if (generation === fallbackGeneration) currentFallbackIds = new Set(found.map(row => row.id)); })
+            .catch(() => {});
     }
     return rows.map(r => ({
         id: r.id,
@@ -452,36 +456,69 @@ function loadProductImage(id) {
     return productImages.get(id);
 }
 
-function CatalogImage({ product, className, placeholder = null, eager = false, full = false }) {
+// Share a single observer per scrolling rack, not one observer per shirt.
+const rackImageObservers = new WeakMap();
+let viewportImageObserver;
+function observeCatalogImage(element, root, load) {
+    let registry = root ? rackImageObservers.get(root) : viewportImageObserver;
+    if (!registry) {
+        const callbacks = new Map();
+        const observer = new IntersectionObserver(entries => {
+            for (const entry of entries) {
+                if (!entry.isIntersecting) continue;
+                const callback = callbacks.get(entry.target);
+                callbacks.delete(entry.target);
+                observer.unobserve(entry.target);
+                if (callback) callback();
+            }
+        }, { root: root || null, rootMargin: root ? "0px 280px" : "160px" });
+        registry = { callbacks, observer };
+        if (root) rackImageObservers.set(root, registry);
+        else viewportImageObserver = registry;
+    }
+    registry.callbacks.set(element, load);
+    registry.observer.observe(element);
+    return () => {
+        if (registry.callbacks.get(element) === load) {
+            registry.callbacks.delete(element);
+            registry.observer.unobserve(element);
+        }
+    };
+}
+function CatalogImage({ product, className, placeholder = null, eager = false, full = false, rack = false }) {
     const container = useRef(null);
     const [loaded, setLoaded] = useState(null);
+    const [readyId, setReadyId] = useState(null);
     const { id, name } = product;
     const stored = full ? (product.fullUrl || product.thumbUrl) : (product.thumbUrl || product.fullUrl);
     const image = product.image !== undefined ? product.image : (stored || undefined);
     useEffect(() => {
-        if (image !== undefined) return;
+        if (image !== undefined && (!rack || eager)) return;
         let active = true;
         const load = () => {
-            loadProductImage(id).then(value => {
-                if (active) setLoaded({ id, value });
-            }).catch(() => {});
+            if (!active) return;
+            if (rack) setReadyId(id);
+            if (image === undefined) {
+                loadProductImage(id).then(value => {
+                    if (active) setLoaded({ id, value });
+                }).catch(() => {});
+            }
         };
-        let observer;
-        if (!eager && typeof IntersectionObserver === "function") {
-            observer = new IntersectionObserver(entries => {
-                if (!entries.some(entry => entry.isIntersecting)) return;
-                observer.disconnect();
-                load();
-            }, { rootMargin: "160px" });
-            if (container.current) observer.observe(container.current);
+        let unobserve;
+        const element = container.current;
+        if (!eager && element && typeof IntersectionObserver === "function") {
+            unobserve = observeCatalogImage(element, rack ? element.closest(".ls-locker-scroll") : null, load);
         } else {
             load();
         }
-        return () => { active = false; observer?.disconnect(); };
-    }, [id, image, eager]);
-    const src = image === undefined ? (loaded?.id === id ? loaded.value : null) : image;
+        return () => { active = false; unobserve?.(); };
+    }, [id, image, eager, rack]);
+    // Keep the original card and its exact dimensions. Only its picture waits
+    // until the moving rail gets close, including when a thumbnail URL is known.
+    const available = image === undefined ? (loaded?.id === id ? loaded.value : null) : image;
+    const src = rack && !eager && readyId !== id ? null : available;
     return React.createElement("div", { ref: container, className: src || placeholder || !eager ? className : "h-px w-full" },
-        src ? React.createElement("img", { src, alt: name, loading: eager ? "eager" : "lazy", decoding: "async", className: "w-full h-full", style: { objectFit: "inherit" } }) : placeholder);
+        src ? React.createElement("img", { src, alt: name, loading: eager || rack ? "eager" : "lazy", decoding: "async", className: "w-full h-full", style: { objectFit: "inherit" } }) : placeholder);
 }
 
 // ===== خصم المخزون ذرياً عند الطلب =====
@@ -1192,7 +1229,7 @@ function LockerRow({ groups, indexOf, onPick, paused, reverse, rowIndex }) {
                         React.createElement("svg", { className: "ls-hook", viewBox: "0 0 40 34", "aria-hidden": "true" },
                             React.createElement("path", { d: "M20 0 v6 q9 0 9 9 q0 8 -9 10 v9", fill: "none", stroke: "url(#ls-chrome)", strokeWidth: 3.5, strokeLinecap: "round" })),
                         React.createElement("div", { className: "ls-shirt" },
-                            React.createElement(CatalogImage, { product: p, className: "w-full h-full object-cover",
+                            React.createElement(CatalogImage, { product: p, rack: true, className: "w-full h-full object-cover",
                                 placeholder: React.createElement("span", { className: "font-display font-black text-[#22201E]/20 text-4xl" }, p.name.slice(0, 2)) })),
                         React.createElement("span", { className: "ls-tag font-display" }, p.price > 0 ? formatPrice(p.price) : ""))))))),
         React.createElement("button", { type: "button", onClick: () => go(-1), "aria-label": isEnglish ? "Previous" : "السابق", className: "ls-locker-btn ls-prev" }, isEnglish ? "‹" : "›"),
