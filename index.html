@@ -2272,9 +2272,15 @@ function ProductForm({ initial, onSave, onAutoSave, onCancel }) {
     const [teamGroup, setTeamGroup] = useState(initial?.teamGroup || "");
     const [name, setName] = useState((initial === null || initial === void 0 ? void 0 : initial.name) || "");
     const [category, setCategory] = useState((initial === null || initial === void 0 ? void 0 : initial.category) || CATEGORIES[0]);
-    const [price, setPrice] = useState((initial === null || initial === void 0 ? void 0 : initial.price) || "");
-    const [onOffer, setOnOffer] = useState(!!(initial && initial.onOffer));
-    const [oldPrice, setOldPrice] = useState((initial && initial.oldPrice) || "");
+    // The main field is always the normal price; the offer field is the actual selling price.
+    const hasDiscount = product => !!product?.onOffer && product.oldPrice > product.price && product.price > 0;
+    const [price, setPrice] = useState(hasDiscount(initial) ? initial.oldPrice : initial?.price || "");
+    const [onOffer, setOnOffer] = useState(!!initial?.onOffer);
+    const [salePrice, setSalePrice] = useState(hasDiscount(initial) ? initial.price : "");
+    const regularPrice = Math.round(Number(price) * 1000) / 1000;
+    const discountedPrice = Math.round(Number(salePrice) * 1000) / 1000;
+    const saleFilled = String(salePrice).trim() !== "";
+    const validSale = saleFilled && Number.isFinite(discountedPrice) && discountedPrice > 0 && discountedPrice < regularPrice;
     const [image, setImage] = useState((initial === null || initial === void 0 ? void 0 : initial.image) || null);
     const [variants, setVariants] = useState(initial?.variants || [{ size: "M", color: "عادي", stock: 0 }]);
     const updateVariant = (idx, field, value) => {
@@ -2287,6 +2293,8 @@ function ProductForm({ initial, onSave, onAutoSave, onCancel }) {
     const sizeChartInvalid = Boolean(sizeChartInput.trim() && !sizeChartUrl);
     const [draftId] = useState(() => initial?.id || genId("prod"));
     const [saved, setSaved] = useState(initial);
+    const legacyOffer = saved?.onOffer && !hasDiscount(saved);
+    const offerPriceInvalid = onOffer && (!validSale && (saleFilled || !legacyOffer));
     const [saving, setSaving] = useState(false);
     const [autoError, setAutoError] = useState("");
     const [imagePending, setImagePending] = useState(false);
@@ -2330,12 +2338,13 @@ function ProductForm({ initial, onSave, onAutoSave, onCancel }) {
         reader.readAsDataURL(file);
     };
     const draft = useMemo(() => ({
-        id: draftId, name: name.trim(), category, teamGroup, price: Number(price) || 0,
-        onOffer, oldPrice: Number(oldPrice) || 0, image, sizeChartUrl, variants
-    }), [draftId, name, category, teamGroup, price, onOffer, oldPrice, image, sizeChartUrl, variants]);
+        id: draftId, name: name.trim(), category, teamGroup,
+        price: onOffer && validSale ? discountedPrice : Number.isFinite(regularPrice) ? regularPrice : 0,
+        onOffer, oldPrice: onOffer && validSale ? regularPrice : 0, image, sizeChartUrl, variants
+    }), [draftId, name, category, teamGroup, regularPrice, discountedPrice, validSale, onOffer, image, sizeChartUrl, variants]);
     const keys = variants.map(v => JSON.stringify([v.size, v.color]));
-    const canSave = draft.name && !sizeChartInvalid && variants.every(v => v.color.trim()) && new Set(keys).size === keys.length;
-    const dirty = !!initial && (sizeChartInvalid || ["name", "category", "teamGroup", "price", "onOffer", "oldPrice", "image", "sizeChartUrl"]
+    const canSave = draft.name && !sizeChartInvalid && !offerPriceInvalid && variants.every(v => v.color.trim()) && new Set(keys).size === keys.length;
+    const dirty = !!initial && (sizeChartInvalid || offerPriceInvalid || ["name", "category", "teamGroup", "price", "onOffer", "oldPrice", "image", "sizeChartUrl"]
         .some(field => draft[field] !== saved[field]) || JSON.stringify(variants) !== JSON.stringify(saved.variants));
     const pending = dirty || saving || imagePending;
     useEffect(() => {
@@ -2380,11 +2389,18 @@ function ProductForm({ initial, onSave, onAutoSave, onCancel }) {
                         React.createElement(Trash2, { size: 16 }))),
                 React.createElement("div", { className: "grid grid-cols-2 gap-3" },
                     React.createElement("select", { value: displayCategory(category), onChange: e => setCategory(e.target.value), className: "bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0] outline-none" }, CATEGORIES.map(c => React.createElement("option", { key: c, value: c }, c))),
-                    React.createElement("input", { type: "number", placeholder: "\u0627\u0644\u0633\u0639\u0631", value: price, onChange: e => setPrice(e.target.value), className: "bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0] placeholder-[#7A746C] outline-none" })),
+                    React.createElement("label", { className: "block text-sm text-[#F5F3F0]" }, "السعر الأساسي (ر.ع.)",
+                        React.createElement("input", { type: "number", min: "0", step: "0.001", placeholder: "السعر الأساسي", value: price, onChange: e => setPrice(e.target.value), className: "w-full mt-1 bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0] placeholder-[#7A746C] outline-none" }))),
                 React.createElement("div", { className: "bg-[#332F2B] rounded-lg px-3 py-2.5 space-y-2" },
                     React.createElement("label", { className: "flex items-center gap-2 text-sm text-[#F5F3F0] cursor-pointer" },
-                        React.createElement("input", { type: "checkbox", checked: onOffer, disabled: !OFFERS_SUPPORTED, onChange: e => setOnOffer(e.target.checked) }), "منتج في صفحة العروض"),
-                    onOffer && React.createElement("input", { type: "number", placeholder: "السعر قبل الخصم (اختياري)", value: oldPrice, disabled: !OFFERS_SUPPORTED, onChange: e => setOldPrice(e.target.value), className: "w-full bg-[#2A2724] rounded-lg px-3 py-2 text-[#F5F3F0] placeholder-[#7A746C] outline-none" })),
+                        React.createElement("input", { type: "checkbox", checked: onOffer, disabled: !OFFERS_SUPPORTED, onChange: e => { setOnOffer(e.target.checked); if (!e.target.checked) setSalePrice(""); } }), "منتج في صفحة العروض"),
+                    onOffer && React.createElement("label", { className: "block text-sm text-[#F5F3F0]" }, "السعر بعد الخصم (ر.ع.)",
+                        React.createElement("input", { type: "number", min: "0.001", step: "0.001", placeholder: "مثال: 4.900", value: salePrice, disabled: !OFFERS_SUPPORTED, onChange: e => setSalePrice(e.target.value), "aria-invalid": offerPriceInvalid || undefined, className: "w-full mt-1 bg-[#2A2724] rounded-lg px-3 py-2 text-[#F5F3F0] placeholder-[#7A746C] outline-none" })),
+                    onOffer && validSale && React.createElement("div", { className: "flex items-center gap-2 text-sm font-bold" },
+                        React.createElement("span", { className: "line-through text-[#A8A29A]" }, regularPrice.toFixed(3) + " ر.ع."),
+                        React.createElement("span", { className: "text-[#C9A227]" }, discountedPrice.toFixed(3) + " ر.ع."),
+                        React.createElement("span", { className: "text-[#6EE7A8]" }, "خصم " + Math.round((1 - discountedPrice / regularPrice) * 100) + "%")),
+                    offerPriceInvalid && React.createElement("p", { className: "text-xs text-[#F0A0A0]" }, "أدخل سعراً بعد الخصم أكبر من صفر وأقل من السعر الأساسي.")),
                 React.createElement("label", { className: "block space-y-1 text-sm text-[#F5F3F0]" },
                     React.createElement("span", null, "جدول المقاسات (اختياري)"),
                     React.createElement("input", {
@@ -2412,14 +2428,22 @@ function ProductForm({ initial, onSave, onAutoSave, onCancel }) {
                 initial ? React.createElement("div", { className: "flex items-center justify-between gap-3 text-sm text-[#F5F3F0]" },
                     React.createElement("span", { role: "status" }, autoError ? "تعذّر الحفظ التلقائي. " + autoError
                         : imagePending ? "جاري قراءة الصورة…"
+                        : offerPriceInvalid ? "تحقق من السعر بعد الخصم."
                         : sizeChartInvalid ? "تحقق من رابط جدول المقاسات."
                         : dirty && !canSave ? "تأكد من الاسم واللون ومن عدم تكرار المقاس واللون."
                         : saving || dirty ? "جاري الحفظ…" : saved === initial ? "الحفظ التلقائي مفعّل" : "تم الحفظ"),
                     autoError && React.createElement("button", { onClick: () => setAutoError(""), className: "shrink-0 text-[#6EE7A8]" }, "إعادة المحاولة"),
                     dirty && !canSave && !saving && !autoError && React.createElement("button", { onClick: () => {
-                        setName(saved.name);
-                        setVariants(saved.variants);
-                    }, className: "shrink-0 text-[#F0A0A0]" }, "استرجاع الاسم والمقاسات")
+                        if (offerPriceInvalid) {
+                            setPrice(hasDiscount(saved) ? saved.oldPrice : saved.price || "");
+                            setOnOffer(!!saved.onOffer);
+                            setSalePrice(hasDiscount(saved) ? saved.price : "");
+                        } else {
+                            setName(saved.name);
+                            setVariants(saved.variants);
+                            setSizeChartInput(saved.sizeChartUrl || "");
+                        }
+                    }, className: "shrink-0 text-[#F0A0A0]" }, offerPriceInvalid ? "استرجاع السعر المحفوظ" : "استرجاع البيانات المحفوظة")
                 ): React.createElement("button", { disabled: !canSave || !variants.length || imagePending || saving, onClick: async () => {
                     setSaving(true);
                     try { await onSave(draft); }
