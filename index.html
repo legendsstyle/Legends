@@ -2536,8 +2536,12 @@ function OffersAdmin({ products, saveProducts }) {
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState(null);
     const active = products.filter(p => p.onOffer);
-    const candidates = products.filter(p => !p.onOffer && (category === "الكل" || p.category === category) &&
-        (p.name + " " + displayCategory(p.category)).toLowerCase().includes(search.trim().toLowerCase()));
+    // Use the same merged sections as the storefront and the Products tab.
+    const offerCategory = raw => SECTIONS["رجال"].find(section => section.cats.includes(raw))?.name || displayCategory(raw);
+    const normalizeOfferSearch = value => String(value || "").normalize("NFKC").toLowerCase()
+        .replace(/[أإآٱ]/g, "ا").replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/\s+/g, "");
+    const candidates = products.filter(p => !p.onOffer && (category === "الكل" || offerCategory(p.category) === category) &&
+        normalizeOfferSearch(p.name + " " + offerCategory(p.category)).includes(normalizeOfferSearch(search)));
     const selected = products.find(p => String(p.id) === selectedId);
     const original = selected ? (selected.onOffer && selected.oldPrice > selected.price ? selected.oldPrice : selected.price) : 0;
     const inputClass = "w-full bg-[#22201E] ring-1 ring-[#3A3632] rounded-xl px-3 py-2.5 text-[#F5F3F0] outline-none focus:ring-[#C9A227]";
@@ -2586,7 +2590,7 @@ function OffersAdmin({ products, saveProducts }) {
                 h("input", { value: search, disabled: busy, onChange: e => { setSearch(e.target.value); if (!selected?.onOffer) clear(); }, placeholder: "ابحث عن المنتج...", "aria-label": "بحث المنتجات", className: inputClass }),
                 h("select", { value: category, disabled: busy, onChange: e => { setCategory(e.target.value); if (!selected?.onOffer) clear(); }, "aria-label": "القسم", className: inputClass },
                     h("option", { value: "الكل" }, "كل الأقسام"),
-                    [...new Set(products.map(p => p.category))].map(c => h("option", { key: c, value: c }, displayCategory(c))))),
+                    [...new Set(products.map(p => offerCategory(p.category)))].map(c => h("option", { key: c, value: c }, c)))),
             h("select", { value: selectedId, disabled: busy, onChange: e => { const p = products.find(item => String(item.id) === e.target.value); if (p) choose(p); else clear(); }, "aria-label": "اختر المنتج", className: inputClass, required: true },
                 h("option", { value: "" }, "اختر المنتج (" + candidates.length + ")"),
                 selected?.onOffer && h("option", { value: selectedId }, selected.name),
