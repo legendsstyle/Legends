@@ -2501,6 +2501,100 @@ function PasswordRecoveryAdmin() {
             h("button", { type: "button", className: "block underline text-[#C9A227]", onClick: async () => { try { await navigator.clipboard.writeText(message); setStatus("تم نسخ الرسالة، أرسلها للزبون في المحادثة التي تحققت منها."); } catch {setStatus("انسخ الرمز من الخانة يدوياً.");} } }, "نسخ رسالة الاسترجاع"),
             h("p", { className: "text-xs text-[#C4BDB4]" }, "أرسل الرمز فقط للمحادثة التي تحققت منها. لا تطلب كلمة مرور الزبون.")));
 }
+
+/* ============ إدارة عروض المنتجات ============ */
+function OffersAdmin({ products, saveProducts }) {
+    const h = React.createElement;
+    const [search, setSearch] = useState("");
+    const [category, setCategory] = useState("الكل");
+    const [selectedId, setSelectedId] = useState("");
+    const [salePrice, setSalePrice] = useState("");
+    const [busy, setBusy] = useState(false);
+    const [notice, setNotice] = useState(null);
+    const active = products.filter(p => p.onOffer);
+    const candidates = products.filter(p => !p.onOffer && (category === "الكل" || p.category === category) &&
+        (p.name + " " + displayCategory(p.category)).toLowerCase().includes(search.trim().toLowerCase()));
+    const selected = products.find(p => String(p.id) === selectedId);
+    const original = selected ? (selected.onOffer && selected.oldPrice > selected.price ? selected.oldPrice : selected.price) : 0;
+    const inputClass = "w-full bg-[#22201E] ring-1 ring-[#3A3632] rounded-xl px-3 py-2.5 text-[#F5F3F0] outline-none focus:ring-[#C9A227]";
+    const panelClass = "bg-[#2A2724] rounded-2xl p-4 ring-1 ring-[#3A3632] space-y-3";
+    const money = n => Number(n).toFixed(3) + " ر.ع.";
+    const clear = () => { setSelectedId(""); setSalePrice(""); };
+    const choose = p => { setSelectedId(String(p.id)); setSalePrice(p.onOffer && p.oldPrice > p.price ? String(p.price) : ""); setNotice(null); };
+    const persist = async (p, fields) => {
+        setBusy(true); setNotice(null);
+        try {
+            if (!OFFERS_SUPPORTED) throw new Error("حقول العروض غير متاحة في قاعدة البيانات.");
+            await updateProductDB({ ...p, ...fields }, p);
+            saveProducts(current => current.map(item => item.id === p.id ? { ...item, ...fields } : item));
+            clear();
+            setNotice({ ok: true, text: fields.onOffer ? "تم حفظ العرض ونشره في المتجر." : "تم إلغاء العرض وإرجاع السعر العادي." });
+        } catch (err) {
+            setNotice({ ok: false, text: "تعذّر حفظ العرض: " + (err.message || String(err)) });
+        } finally { setBusy(false); }
+    };
+    const submit = e => {
+        e.preventDefault();
+        if (busy || !selected) return;
+        const price = Math.round(Number(salePrice) * 1000) / 1000;
+        if (!Number.isFinite(price) || price <= 0 || price >= original) {
+            setNotice({ ok: false, text: "سعر العرض لازم يكون أكبر من صفر وأقل من السعر الأصلي." }); return;
+        }
+        persist(selected, { onOffer: true, oldPrice: original, price });
+    };
+    const remove = p => {
+        if (busy) return;
+        const price = p.oldPrice > p.price ? p.oldPrice : p.price;
+        if (window.confirm("إلغاء عرض " + p.name + " وإرجاع السعر إلى " + money(price) + "؟"))
+            persist(p, { onOffer: false, oldPrice: 0, price });
+    };
+    return h("div", { className: "space-y-5" },
+        h("div", { className: "flex flex-wrap items-center justify-between gap-3" },
+            h("h1", { className: "font-display font-black text-2xl text-[#F5F3F0]" }, "العروض"),
+            h("a", { href: catalogHash("عروض"), target: "_blank", rel: "noopener", className: "text-sm text-[#C9A227] font-bold" }, "معاينة عروض المتجر ↗")),
+        h("div", { className: "grid grid-cols-2 gap-3" },
+            h("div", { className: panelClass }, h("p", { className: "text-sm text-[#A8A29A]" }, "المنتجات في العروض"), h("p", { className: "text-2xl font-black text-[#F5F3F0]" }, active.length)),
+            h("div", { className: panelClass }, h("p", { className: "text-sm text-[#A8A29A]" }, "عروض بخصم سعري"), h("p", { className: "text-2xl font-black text-[#C9A227]" }, active.filter(p => p.oldPrice > p.price).length))),
+        !OFFERS_SUPPORTED && h("p", { className: "text-[#F0A0A0] text-sm" }, "لا يمكن حفظ العروض حالياً، حدّث الصفحة وحاول مرة ثانية."),
+        h("form", { onSubmit: submit, className: panelClass },
+            h("h2", { className: "font-bold text-[#F5F3F0] text-lg" }, selected?.onOffer ? "تعديل العرض" : "إضافة عرض جديد"),
+            h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2" },
+                h("input", { value: search, disabled: busy, onChange: e => { setSearch(e.target.value); if (!selected?.onOffer) clear(); }, placeholder: "ابحث عن المنتج...", "aria-label": "بحث المنتجات", className: inputClass }),
+                h("select", { value: category, disabled: busy, onChange: e => { setCategory(e.target.value); if (!selected?.onOffer) clear(); }, "aria-label": "القسم", className: inputClass },
+                    h("option", { value: "الكل" }, "كل الأقسام"),
+                    [...new Set(products.map(p => p.category))].map(c => h("option", { key: c, value: c }, displayCategory(c))))),
+            h("select", { value: selectedId, disabled: busy, onChange: e => { const p = products.find(item => String(item.id) === e.target.value); if (p) choose(p); else clear(); }, "aria-label": "اختر المنتج", className: inputClass, required: true },
+                h("option", { value: "" }, "اختر المنتج (" + candidates.length + ")"),
+                selected?.onOffer && h("option", { value: selectedId }, selected.name),
+                candidates.map(p => h("option", { key: p.id, value: String(p.id) }, p.name + " — " + money(p.price)))),
+            selected && h("div", { className: "flex items-center gap-3" },
+                h(CatalogImage, { product: selected, className: "w-14 h-14 rounded-lg overflow-hidden object-cover shrink-0" }),
+                h("div", null, h("p", { className: "font-bold text-[#F5F3F0]" }, selected.name),
+                    h("p", { className: "text-sm text-[#A8A29A]" }, "السعر الأصلي: " + money(original)))),
+            h("label", { className: "block text-sm text-[#A8A29A]" }, "سعر العرض (ر.ع.)",
+                h("input", { type: "number", min: "0.001", step: "0.001", value: salePrice, disabled: busy || !selected, required: true, onChange: e => setSalePrice(e.target.value), placeholder: "مثال: 4.900", className: inputClass + " mt-1" })),
+            selected && Number(salePrice) > 0 && Number(salePrice) < original && h("p", { className: "text-sm text-[#C9A227]" }, "خصم " + Math.round((1 - Number(salePrice) / original) * 100) + "%"),
+            h("div", { className: "flex flex-wrap gap-2" },
+                h("button", { type: "submit", disabled: busy || !selected || !OFFERS_SUPPORTED, className: "bg-[#C9A227] text-[#22201E] font-bold px-5 py-2.5 rounded-xl disabled:opacity-50" }, busy ? "جاري الحفظ..." : "حفظ ونشر العرض"),
+                selected && h("button", { type: "button", disabled: busy, onClick: clear, className: "bg-[#332F2B] text-[#F5F3F0] font-bold px-4 py-2.5 rounded-xl" }, "إلغاء"))),
+        notice && h("p", { role: "status", className: "text-sm font-bold " + (notice.ok ? "text-[#6EE7A8]" : "text-[#F0A0A0]") }, notice.text),
+        h("h2", { className: "font-bold text-[#F5F3F0] text-lg" }, "العروض الحالية"),
+        !active.length && h("p", { className: "text-[#A8A29A] text-center py-8" }, "ما فيه عروض حالياً."),
+        h("div", { className: "space-y-2" }, active.map(p =>
+            h("div", { key: p.id, className: "bg-[#2A2724] ring-1 ring-[#3A3632] rounded-xl p-3 flex flex-wrap items-center gap-3" },
+                h(CatalogImage, { product: p, className: "w-12 h-12 rounded-lg overflow-hidden object-cover shrink-0" }),
+                h("div", { className: "flex-1 min-w-[130px]" },
+                    h("p", { className: "font-bold text-[#F5F3F0]" }, p.name),
+                    h("div", { className: "flex flex-wrap items-center gap-2 text-sm" },
+                        p.oldPrice > p.price && h("span", { className: "line-through text-[#A8A29A]" }, money(p.oldPrice)),
+                        h("span", { className: "font-bold text-[#C9A227]" }, money(p.price)),
+                        p.oldPrice > p.price ? h("span", { className: "text-[#6EE7A8] text-xs" }, "-" + Math.round((1 - p.price / p.oldPrice) * 100) + "%") : h("span", { className: "text-xs text-[#A8A29A]" }, "بدون خصم")),
+                    h("p", { className: "text-xs text-[#A8A29A]" }, "المخزون: " + totalStock(p))),
+                h("div", { className: "flex gap-2" },
+                    h("button", { disabled: busy, onClick: () => { choose(p); window.scrollTo({ top: 0, behavior: "smooth" }); }, className: "bg-[#332F2B] text-[#F5F3F0] rounded-lg px-3 py-2 text-sm" }, "تعديل"),
+                    h("button", { disabled: busy || !OFFERS_SUPPORTED, onClick: () => remove(p), className: "bg-[#3A1D1D] text-[#F0A0A0] rounded-lg px-3 py-2 text-sm disabled:opacity-50" }, "إلغاء العرض"))))));
+}
+
 function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts, onExit, onSignOut, onError }) {
     const [tab, setTab] = useState("overview");
     const [editing, setEditing] = useState(null);
@@ -2579,11 +2673,12 @@ function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts
                     React.createElement("button", { onClick: onExit, className: "text-sm text-[#A8A29A] flex items-center gap-1 whitespace-nowrap" },
                         React.createElement(ChevronLeft, { size: 16 }),
                         " \u0631\u062C\u0648\u0639 \u0644\u0644\u0645\u062A\u062C\u0631"))),
-            React.createElement("div", { className: "max-w-5xl mx-auto px-4 flex flex-wrap gap-1 pb-2" }, [["overview", "نظرة عامة", LayoutGrid], ["products", "المنتجات", Package], ["orders", "الطلبات", ClipboardList], ["teams", "مراجعة الفرق", LayoutGrid], ["customers", "صور الزبائن", Plus], ["recovery", "استرجاع الحسابات", LayoutGrid], ["visitors", "الزوار", LayoutGrid]].map(([id, label, Icon]) => (React.createElement("button", { key: id, onClick: () => setTab(id), className: `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-bold ${tab === id ? "bg-[#F5F3F0] text-[#22201E]" : "text-[#A8A29A]"}` },
+            React.createElement("div", { className: "max-w-5xl mx-auto px-4 flex flex-wrap gap-1 pb-2" }, [["overview", "نظرة عامة", LayoutGrid], ["products", "المنتجات", Package], ["offers", "العروض", Package], ["orders", "الطلبات", ClipboardList], ["teams", "مراجعة الفرق", LayoutGrid], ["customers", "صور الزبائن", Plus], ["recovery", "استرجاع الحسابات", LayoutGrid], ["visitors", "الزوار", LayoutGrid]].map(([id, label, Icon]) => (React.createElement("button", { key: id, onClick: () => setTab(id), className: `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-bold ${tab === id ? "bg-[#F5F3F0] text-[#22201E]" : "text-[#A8A29A]"}` },
                 React.createElement(Icon, { size: 14 }),
                 " ",
                 label))))),
         React.createElement("div", { className: "max-w-5xl mx-auto px-4 py-6" },
+            tab === "offers" && React.createElement(OffersAdmin, { products, saveProducts }),
             tab === "teams" && React.createElement(TeamAudit,{products,saveProducts}),
             tab === "customers" && React.createElement(CustomerPhotosAdmin, null),
             tab === "recovery" && React.createElement(PasswordRecoveryAdmin, null),
