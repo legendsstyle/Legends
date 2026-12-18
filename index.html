@@ -30,10 +30,16 @@
 <link rel="preconnect" href="https://jjlevqwwxmmefcbnixoh.supabase.co" crossorigin />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800;900&amp;family=Tajawal:wght@400;500;700&amp;display=swap" />
-<script src="https://cdn.tailwindcss.com"></script>
-<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<!-- Tailwind 3.4.17 precompiled from index.html. Rebuild the stylesheet when adding new utility classes. -->
+<link rel="stylesheet" href="legends-style-v1.css" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800;900&amp;family=Tajawal:wght@400;500;700&amp;display=swap" media="print" onload="this.media='all'" />
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800;900&amp;family=Tajawal:wght@400;500;700&amp;display=swap" /></noscript>
+<script defer src="legends-react-18.3.1.js"></script>
+<style>
+#legends-startup{min-height:100vh;min-height:100dvh;background:#F5F1EA;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#2A2420;text-align:center;padding:20px;box-sizing:border-box;font-family:Arial,sans-serif}
+#legends-startup strong{font-size:clamp(28px,7vw,46px);font-weight:900;letter-spacing:-1px;direction:ltr}
+#legends-startup small{margin-top:14px;font-size:14px;color:#706658}
+</style>
 <style>
 body{margin:0;background:#22201E;}
 @media (max-width:767px){.ls-stage .ls-orb,.ls-stage .ls-sweep{animation:none}.ls-stage .ls-orb{filter:blur(35px)}}
@@ -198,7 +204,7 @@ body{margin:0;background:#22201E;}
 </style>
 </head>
 <body>
-<div id="root"></div>
+<div id="root"><div id="legends-startup" role="status"><strong>LEGENDS_STYLE</strong><small>جاري تجهيز المتجر…</small></div></div>
 <div id="debug-overlay" style="position:fixed;inset:0;background:#1c1917;color:#86efac;font-family:monospace;font-size:13px;padding:14px;white-space:pre-wrap;overflow:auto;z-index:99999;display:none;"></div>
 <script>
 (function () {
@@ -216,13 +222,14 @@ body{margin:0;background:#22201E;}
   });
   setTimeout(function () {
     var root = document.getElementById("root");
-    if (root && root.children.length === 0) {
-      showErr("تنبيه: مضت 8 ثوان والصفحة لسا فاضية.");
+    if (root && root.querySelector("#legends-startup")) {
+      root.querySelector("small").textContent = "جاري التحميل… إذا تأخر الموقع حدّث الصفحة.";
     }
   }, 8000);
 })();
 </script>
 <script>
+window.addEventListener("DOMContentLoaded", function startLegends() {
 "use strict";
 const { useState, useEffect, useMemo, useRef } = React;
 /* ============ أيقونات بسيطة بديلة لمكتبة lucide-react (بدون اعتماديات خارجية) ============ */
@@ -3329,6 +3336,7 @@ function App() {
                 : React.createElement(AdminView, { products: products, orders: orders, saveProducts: saveProducts, saveOrders: saveOrders, refreshProducts: refreshProducts, onError: setSaveError, onSignOut: handleSignOut, onExit: () => { goToStore(); refreshProducts(); } })));
 }
 ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App, null));
+}, {once:true});
 </script>
 <style id="ls-locker-css">
 /* غرفة الملابس: مشهد كبير، علّاقة كروم، قمصان كل فريق متراكبة، والمختار يطلع قدّام مع بطاقة */
