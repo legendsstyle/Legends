@@ -168,6 +168,34 @@ body{margin:0;background:#22201E;}
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border-top: 3px solid var(--c, var(--gold)); }
 .men-section-landing .ls-sec:hover .ls-sec-name { color: var(--gold2); }
 </style>
+<style>
+/* Offers only — stationary, responsive cards with original catalog images */
+.offers-page{background:#f2ede5;color:#28221d}
+.offers-page .offers-hero{padding:25px 16px 27px;text-align:center;background:linear-gradient(110deg,#1a1816,#302820);border-bottom:2px solid #b49a59}
+.offers-hero .offers-brand{color:#e5ca8c;font-size:12px;font-weight:800;letter-spacing:.24em}
+.offers-hero h1{color:#fff7eb;font-size:clamp(30px,6vw,44px);line-height:1.4;margin:6px 0 0;font-weight:900}
+.offers-page .ls-cat{padding-top:16px;padding-bottom:42px}
+.offers-page .catalog-search,.offers-page .catalog-filter select,.offers-page .catalog-tabs button,.offers-page .catalog-more{background:#fffaf2;color:#342a22;--tw-ring-color:#dfd5c4}
+.offers-page .catalog-search input{color:#342a22;min-width:0}
+.offers-page .catalog-tabs{margin-top:11px}
+.offers-page .catalog-tabs button[class*="bg-[#F5F3F0]"]{background:#29231d;color:#fff9ef}
+.offers-page .catalog-filter{margin:10px 0}
+.offers-page .catalog-filter label,.offers-page .catalog-filter button,.offers-page .catalog-filter [role="status"],.offers-page .catalog-empty{color:#685d50}
+.offers-page .offer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:stretch}
+.offers-page .offer-card{display:flex;flex-direction:column;min-width:0;border-radius:14px;background:#fffaf3;border:1px solid #e3d9c9;overflow:hidden;text-align:start;color:#29231d;box-shadow:0 3px 10px #392b1710}
+.offers-page .offer-card:focus-visible{outline:2px solid #a38134;outline-offset:2px}
+.offers-page .offer-photo{aspect-ratio:1;position:relative;overflow:hidden;background:#e8d9bd}
+.offers-page .offer-image{width:100%;height:100%;display:block;object-fit:cover}
+.offers-page .offer-discount{position:absolute;inset-block-start:9px;inset-inline-start:9px;background:#24211d;color:#f7d888;border-radius:8px;padding:4px 8px;font-size:12px;font-weight:800;box-shadow:0 2px 5px #0002}
+.offers-page .offer-info{padding:10px 9px 12px;display:flex;flex-direction:column;gap:5px;flex:1}
+.offers-page .offer-name{font-weight:800;font-size:14px;line-height:1.4;overflow-wrap:anywhere;min-height:2.8em}
+.offers-page .offer-prices{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 8px}
+.offers-page .offer-prices strong{font-size:clamp(16px,4vw,21px);color:#21553b;font-weight:900;white-space:nowrap}
+.offers-page .offer-prices s{font-size:12px;color:#776e65;white-space:nowrap}
+.offers-page .offer-saving{color:#685d50;font-size:12px}
+@media(min-width:640px){.offers-page .offer-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.offers-page .offer-info{padding:14px}.offers-page .offer-name{font-size:16px}}
+@media(min-width:1024px){.offers-page .offer-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
 </head>
 <body>
 <div id="root"></div>
@@ -2051,9 +2079,28 @@ function LandingView({ products, stockReady, onPick }) {
     );
 }
 
+function OfferCard({ product, onOpen }) {
+    const { isEnglish } = React.useContext(StoreLanguage);
+    const h = React.createElement;
+    const sale = product.onOffer && product.price > 0 && product.oldPrice > product.price;
+    const money = n => Number(n).toFixed(3) + (isEnglish ? " OMR" : " ر.ع.");
+    const percent = sale ? Math.round((1 - product.price / product.oldPrice) * 100) : 0;
+    return h("button", { type: "button", className: "offer-card", onClick: () => onOpen(product), "aria-label": product.name + " — " + money(product.price) },
+        h("div", { className: "offer-photo" },
+            h(CatalogImage, { product, className: "offer-image" }),
+            sale && h("span", { className: "offer-discount" }, isEnglish ? percent + "% OFF" : "خصم " + percent + "%")),
+        h("div", { className: "offer-info" },
+            h("div", { className: "offer-name" }, product.name),
+            h("div", { className: "offer-prices" },
+                sale && h("s", null, money(product.oldPrice)),
+                h("strong", null, product.price > 0 ? money(product.price) : (isEnglish ? "Price unavailable" : "السعر غير محدد"))),
+            sale && h("div", { className: "offer-saving" }, (isEnglish ? "Save " : "وفّرت ") + money(product.oldPrice - product.price))));
+}
 function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refreshProducts, gender, menSection, stockReady, onBack, onMenSection }) {
     const { t, isEnglish } = React.useContext(StoreLanguage);
     const [search, setSearch] = useState("");
+    const isOffers = gender === "عروض";
+    const [offerSort, setOfferSort] = useState("default");
     const [localCategory, setCategory] = useState("الكل");
     const category = gender === "رجال" ? menSection : localCategory;
     const [selectedSize, setSelectedSize] = useState("");
@@ -2069,15 +2116,16 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
     const genderProducts = useMemo(() => {
         if (team) return products.filter(p => productTeam(p) === team);
         if (shopBySize) return products;
-        return gender === "عروض" ? products.filter(p => p.onOffer) : products.filter(p => genderOf(p.category) === gender);
-    }, [products, gender, shopBySize, team]);
+        return isOffers ? products.filter(p => p.onOffer && (!stockReady || totalStock(p) > 0)) : products.filter(p => genderOf(p.category) === gender);
+    }, [products, gender, shopBySize, team, isOffers, stockReady]);
     const filters = useMemo(() => {
-        const secs = SECTIONS[gender] || [];
+        const secs = isOffers ? SECTIONS["رجال"].filter(section => genderProducts.some(p => section.cats.includes(p.category))) : SECTIONS[gender] || [];
         const covered = new Set(secs.flatMap(sc => sc.cats));
         const rest = [...new Set(genderProducts.map(p => p.category))].filter(c => !covered.has(c)).map(c => ({ label: c, cats: [c] }));
         return [...secs.map(sc => ({ label: sc.name, cats: sc.cats })), ...rest];
-    }, [genderProducts, gender]);
+    }, [genderProducts, gender, isOffers]);
     useEffect(() => { setSearch(""); setSelectedSize(""); }, [menSection]);
+    useEffect(() => { if (isOffers && category !== "الكل" && !filters.some(f => f.label === category)) setCategory("الكل"); }, [isOffers, category, filters]);
     const showMenSections = gender === "رجال" && category === null;
     const sectionCover = gender === "رجال" && category !== "الكل" && MEN_SECTION_COVERS[category];
     const chooseMenSection = (section) => {
@@ -2103,7 +2151,7 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
         for (const product of categoryProducts) {
             for (const variant of product.variants) {
                 const size = sizeFilterValue(variant.size);
-                if (size) sizes.add(size);
+                if (size && (!isOffers || variant.stock > 0)) sizes.add(size);
             }
         }
         return [...sizes].sort((a, b) => {
@@ -2113,16 +2161,22 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
             };
             return order(a) - order(b) || a.localeCompare(b, undefined, { numeric: true });
         });
-    }, [categoryProducts]);
+    }, [categoryProducts, isOffers]);
     const filtered = useMemo(() => {
         if (shopBySize && !selectedSize) return [];
         const query = search.trim();
-        return categoryProducts.filter(p => p.name.toLowerCase().includes(query.toLowerCase()) &&
+        const result = categoryProducts.filter(p => p.name.toLowerCase().includes(query.toLowerCase()) &&
             (!selectedSize || p.variants.some(v => sizeFilterValue(v.size) === selectedSize && v.stock > 0)));
-    }, [categoryProducts, search, selectedSize, shopBySize]);
+        if (isOffers && offerSort === "price") result.sort((a, b) => (a.price > 0 ? a.price : Infinity) - (b.price > 0 ? b.price : Infinity));
+        if (isOffers && offerSort === "discount") {
+            const discount = p => p.price > 0 && p.oldPrice > p.price ? 1 - p.price / p.oldPrice : 0;
+            result.sort((a,b) => discount(b) - discount(a));
+        }
+        return result;
+    }, [categoryProducts, search, selectedSize, shopBySize, isOffers, offerSort]);
     const [visibleCount, setVisibleCount] = useState(24);
     const moreRef = useRef(null);
-    useEffect(() => { setVisibleCount(24); }, [gender, category, search, selectedSize]);
+    useEffect(() => { setVisibleCount(24); }, [gender, category, search, selectedSize, offerSort]);
     useEffect(() => {
         const el = moreRef.current;
         if (!el || visibleCount >= filtered.length || typeof IntersectionObserver !== "function") return;
@@ -2193,7 +2247,7 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
         setShowCart(false);
         setSuccessOrder({ ...(placedOrder || order), delivery: form.delivery });
     };
-    return (React.createElement("div", { className: showMenSections ? "min-h-screen men-section-landing" : "min-h-screen catalog-light" },
+    return (React.createElement("div", { className: showMenSections ? "min-h-screen men-section-landing" : "min-h-screen catalog-light" + (isOffers ? " offers-page" : "") },
         React.createElement("header", { className: "sticky top-0 z-30 bg-[#22201E]/90 backdrop-blur border-b border-[#3A3632]" },
             React.createElement("div", { className: "max-w-5xl mx-auto px-4 py-3 flex items-center justify-between" },
                 React.createElement("div", { className: "flex items-center gap-3" },
@@ -2207,7 +2261,10 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
                     React.createElement(ShoppingCart, { size: 18 }),
                     cart.length > 0 && React.createElement("span", { className: "absolute -top-1.5 -left-1.5 bg-[#C9A227] text-[#22201E] text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center" }, cart.reduce((s, i) => s + i.qty, 0))))),
         team && TEAM_ART[team] && !["Nike","Adidas"].includes(team) && React.createElement("div",{className:"max-w-5xl mx-auto px-4 pt-4"},React.createElement(TeamArtwork,{key:team,team,kind:"stadium"})),
-        React.createElement("section", { className: "men-landing-hero relative overflow-hidden border-b border-[#3A3632]" },
+        isOffers ? React.createElement("section", { className: "offers-hero" },
+            React.createElement("div", { className: "offers-brand", dir: "ltr" }, "LEGENDS STYLE"),
+            React.createElement("h1", { className: "font-display" }, isEnglish ? "Our offers 🔥" : "عروضنا 🔥"))
+        : React.createElement("section", { className: "men-landing-hero relative overflow-hidden border-b border-[#3A3632]" },
             React.createElement("div", {
                 "aria-hidden": true,
                 className: sectionCover ? "absolute inset-0 bg-cover bg-center" : "absolute inset-0 bg-gradient-to-l from-[#2C332C] via-[#22201E] to-[#22201E]",
@@ -2251,7 +2308,8 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
                 React.createElement(Search, { size: 18, className: "text-[#8A847B]" }),
                 React.createElement("input", { value: search, onChange: e => setSearch(e.target.value), placeholder: t("\u0627\u0628\u062D\u062B \u0639\u0646 \u0645\u0646\u062A\u062C..."), className: "bg-transparent outline-none text-[#F5F3F0] placeholder-[#7A746C] flex-1 font-body" })),
             gender !== "رجال" && React.createElement("div", { className: "catalog-tabs flex gap-2 overflow-x-auto pb-1" }, ["الكل", ...filters.map(f => f.label)].map(c => (React.createElement("button", { key: c, onClick: () => { setCategory(c); setSelectedSize(""); }, className: `whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-bold font-body ${category === c ? "bg-[#F5F3F0] text-[#22201E]" : "bg-[#2A2724] text-[#A8A29A] ring-1 ring-[#3A3632]"}` }, t(c))))),
-            category !== "أحذية وإكسسوارات" && React.createElement("div", { className: "catalog-filter flex flex-wrap items-center gap-3 font-body" },
+            (category !== "أحذية وإكسسوارات" || isOffers) && React.createElement("div", { className: "catalog-filter flex flex-wrap items-center gap-3 font-body" },
+                category !== "أحذية وإكسسوارات" && React.createElement(React.Fragment, null,
                 React.createElement("label", { htmlFor: "catalog-size-filter", className: "text-sm font-bold text-[#F5F3F0]" }, t("فلترة حسب المقاس")),
                 React.createElement("select", { id: "catalog-size-filter", ref: sizeFilterRef, value: selectedSize, onChange: e => setSelectedSize(e.target.value), disabled: !stockReady || !sizeOptions.length, className: "min-h-11 rounded-xl bg-[#2A2724] px-3 text-[#F5F3F0] ring-1 ring-[#3A3632] focus-visible:ring-[#C9A227] disabled:opacity-50" },
                     React.createElement("option", { value: "" }, shopBySize ? t("اختر مقاسك") : t("كل المقاسات")),
@@ -2259,8 +2317,16 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
                         React.createElement("option", { key: size, value: size }, size))),
                 selectedSize && React.createElement("button", { type: "button", onClick: () => setSelectedSize(""), className: "min-h-11 px-2 text-sm text-[#E7E3DE] underline" }, t("إلغاء الفلتر")),
                 selectedSize && stockReady && React.createElement("span", { role: "status", className: "text-sm text-[#A8A29A]" }, isEnglish ? `${filtered.length.toLocaleString("en-OM")} results` : `${filtered.length.toLocaleString("ar-OM")} نتيجة`)),
+                isOffers && React.createElement("select", { value: offerSort, onChange: e => setOfferSort(e.target.value), "aria-label": isEnglish ? "Sort offers" : "ترتيب العروض", className: "offer-sort min-h-11 rounded-xl px-3 ring-1" },
+                    React.createElement("option", { value: "default" }, isEnglish ? "Sort by" : "ترتيب العروض"),
+                    React.createElement("option", { value: "discount" }, isEnglish ? "Highest discount" : "أعلى خصم"),
+                    React.createElement("option", { value: "price" }, isEnglish ? "Lowest price" : "أقل سعر"))),
             React.createElement("div", { className: "pt-2" },
-                filtered.length > 0 && React.createElement(LockerRoom, { key: [gender, category, search, selectedSize].join("|"), products: filtered, onOpen: setOpenProduct, paused: !!openProduct }),
+                filtered.length > 0 && (isOffers
+                    ? React.createElement(React.Fragment, null,
+                        React.createElement("div", { className: "offer-grid" }, filtered.slice(0, visibleCount).map(p => React.createElement(OfferCard, { key: p.id, product: p, onOpen: setOpenProduct }))),
+                        visibleCount < filtered.length && React.createElement("div", { ref: moreRef, className: "text-center py-5" }, React.createElement("button", { type: "button", className: "catalog-more px-5 py-2 rounded-xl", onClick: () => setVisibleCount(n => n + 24) }, isEnglish ? "Show more" : "عرض المزيد")))
+                    : React.createElement(LockerRoom, { key: [gender, category, search, selectedSize].join("|"), products: filtered, onOpen: setOpenProduct, paused: !!openProduct })),
                 stockReady && filtered.length === 0 && React.createElement("p", { className: "catalog-empty col-span-full text-center text-[#8A847B] py-12" }, selectedSize ? (isEnglish ? `No products in stock in size ${selectedSize}` : `ما فيه منتجات متوفرة بمقاس ${selectedSize} ضمن النتائج`) : shopBySize ? t("اختر مقاسك عشان تشوف المتوفر") : (category !== "الكل" && !search.trim() && (SECTIONS[gender] || []).some(sc => sc.name === category)) ? t("قريبًا — نجهّز منتجات هذا القسم") : t("\u0645\u0627 \u0641\u064A\u0647 \u0645\u0646\u062A\u062C\u0627\u062A \u0645\u0637\u0627\u0628\u0642\u0629")))),
         openProduct && React.createElement(ProductModal, { product: products.find(p=>p.id===openProduct.id) || openProduct, cart: cart, preferredSize: selectedSize, onClose: () => setOpenProduct(null), onAddToCart: addToCart }),
         showCart && React.createElement(CartModal, { cart: cart, products: products, onClose: () => setShowCart(false), onUpdateQty: updateQty, onRemove: removeItem, onCheckout: () => { setShowCart(false); setShowCheckout(true); } }),
