@@ -1559,7 +1559,6 @@ function WalletPromo({ active, onOpen, checkout = false }) {
         className: "wallet-promo" + (checkout ? " wallet-promo-checkout" : "") },
         h("span", { className: "wallet-promo-title" }, t(active && checkout ? "محفظتك مفعّلة" : "محفظتي")),
         h("span", { className: "wallet-promo-main" }, t(active ? "تحصل على 10% كاش باك مع كل طلب" : "سجّل دخولك واحصل على 10% كاش باك مع كل طلب")),
-        h("span", { className: "wallet-promo-note" }, t("رصيدك ينضاف بعد استلام طلبك، وتقدر تستخدمه ف طلبك الجاي.")),
         h("span", { className: "wallet-promo-cta" }, t(active ? "عرض رصيدي" : "سجّل دخولك وفعّل محفظتك")));
 }
 async function walletRequest(action, body) {
