@@ -1029,13 +1029,16 @@ const SIZE_CHARTS = {
 // ranges and garment measurements. The resulting size is an estimate.
 const TRAINING_SHIRT_DIMENSIONS = [[50,70],[52,72],[55,74],[57,76],[58,78]];
 const GARMENT_CHARTS = {
+    "legends-oversize-size-chart.webp": [["3XL",60,80],["4XL",62,82]],
     "legends-player-version.webp": [["XS",45,67],["S",47,69],["M",49,71],["L",51,73],["XL",53,75],["2XL",55,77],["3XL",57,79],["4XL",59,80],["5XL",61,81]],
     "legends-player-long-sleeve-size-chart.webp": [["S",47,70],["M",49,72],["L",51,74],["XL",53,76],["2XL",55,78]],
     "legends-adidas-short-set-illustrated.webp": [["S",48,70],["M",50,72],["L",52,74],["XL",54,76],["2XL",56,78],["3XL",58,80],["4XL",60,82]]
 };
 const SIZE_FIELDS = {
     height: ["الطول", "سم", "175"],
-    weight: ["الوزن", "كجم", "75"]
+    weight: ["الوزن", "كجم", "75"],
+    shirtWidth: ["عرض الصدر في قميصك", "سم", "60"],
+    shirtLength: ["طول قميصك", "سم", "80"]
 };
 
 function sizeChartFor(product) {
@@ -1044,6 +1047,9 @@ function sizeChartFor(product) {
         if (!["legends-style.com", "www.legends-style.com"].includes(url.hostname)) return null;
         const file = url.pathname.slice(1);
         if (Object.hasOwn(SIZE_CHARTS, file)) return SIZE_CHARTS[file];
+        if (file === "legends-oversize-size-chart.webp") {
+            return { fields: ["shirtWidth", "shirtLength"], garments: GARMENT_CHARTS[file], directGarmentFit: true };
+        }
         if (Object.hasOwn(GARMENT_CHARTS, file)) {
             return { fields: ["height", "weight"], garments: GARMENT_CHARTS[file] };
         }
@@ -1062,6 +1068,15 @@ function recommendSizeRows(chart, values) {
     if (!chart) return [];
     if (chart.rows) return chart.rows.filter(([, ...ranges]) =>
         ranges.every(([min, max], i) => values[i] >= min && values[i] <= max));
+
+    if (chart.directGarmentFit) {
+        const [width, length] = values;
+        // Compare with a shirt the customer already likes, not inferred body measurements.
+        const close = chart.garments.filter(([, w, l]) => Math.abs(w - width) <= 2 && Math.abs(l - length) <= 2);
+        const fitScore = ([, w, l]) => Math.abs(w - width) + Math.abs(l - length);
+        const best = Math.min(...close.map(fitScore));
+        return close.filter(row => fitScore(row) === best);
+    }
 
     const [height, weight] = values;
     const reference = SIZE_CHARTS["legends-short-training-set.webp"].rows;
@@ -1099,7 +1114,8 @@ function SizeHelper({ product, sizes, current, onPick }) {
     const h = React.createElement;
     const link = h("a", { href: "https://wa.me/" + STORE_WHATSAPP, target: "_blank", rel: "noreferrer", className: "text-[#F1C64A] underline" },
         shopText("راسلنا واتساب ونساعدك تختار", "Ask us on WhatsApp"));
-    const values = Object.keys(SIZE_FIELDS).map(key => readSizeMeasure(measurements[key]));
+    const fieldKeys = chart?.directGarmentFit ? chart.fields : ["height", "weight"];
+    const values = fieldKeys.map(key => readSizeMeasure(measurements[key]));
     const complete = values.length > 0 && values.every(value => value > 0);
     const matches = complete ? recommendSizeRows(chart, values) : [];
     return h("div", { className: "mt-3" },
@@ -1108,9 +1124,10 @@ function SizeHelper({ product, sizes, current, onPick }) {
             t(open ? "إخفاء مساعد المقاس" : "وش مقاسي؟ ساعدني أختار")),
         open && h("div", { className: "mt-3 rounded-xl bg-[#22201E] p-3 space-y-3 ring-1 ring-[#3A3632]" },
             h(React.Fragment, null,
-                h("div", { className: "grid grid-cols-2 gap-2" }, Object.keys(SIZE_FIELDS).map(key => {
+                chart?.directGarmentFit && h("p", { className: "text-xs text-[#C4BDB4]" }, shopText("قيس قميص يناسبك وهو مفرود: عرض الصدر من تحت الإبط للإبط، والطول من الكتف للأسفل. بنقارن قياساته مع جدول الأوفر سايز.", "Lay a shirt that fits you flat. Measure across the chest from armpit to armpit, and from shoulder to hem.")),
+                h("div", { className: "grid grid-cols-2 gap-2" }, fieldKeys.map(key => {
                     const [label, unit, placeholder] = SIZE_FIELDS[key];
-                    const english = { height: "Height", weight: "Weight" };
+                    const english = { height: "Height", weight: "Weight", shirtWidth: "Your shirt chest width", shirtLength: "Your shirt length" };
                     return h("label", { key, className: "block min-w-0" },
                         h("span", { className: "mb-1 block text-xs text-[#C4BDB4]" }, shopText(label, english[key]) + " (" + t(unit) + ")"),
                         h("input", { inputMode: "decimal", value: measurements[key] || "", placeholder,
@@ -1118,7 +1135,9 @@ function SizeHelper({ product, sizes, current, onPick }) {
                 })),
                 complete && h("div", { role: "status", className: "space-y-2 text-sm text-[#E7E3DE]" },
                     matches.length ? h(React.Fragment, null,
-                        h("p", null, chart.garments
+                        h("p", null, chart.directGarmentFit
+                            ? shopText("أقرب مقاس لقياسات قميصك", "Closest size to your shirt measurements")
+                            : chart.garments
                             ? shopText("مقاس تقديري من جدول القطعة وطولك ووزنك", "Estimated size from your height, weight and the garment chart")
                             : shopText(chart.fields.length === 1 ? "المقاس حسب طول الطفل في الجدول" : "المقاسات المطابقة لجدول المنتج",
                                 chart.fields.length === 1 ? "Size based on the child’s height in the chart" : "Sizes that match the product chart")),
@@ -1127,6 +1146,7 @@ function SizeHelper({ product, sizes, current, onPick }) {
                             const variant = sizes.find(size => sizeFilterValue(size) === normalized);
                             const available = variant && product.variants.some(v => sizeFilterValue(v.size) === normalized && v.stock > 0);
                             const description = details.map((value, i) => {
+                                if (chart.directGarmentFit) return shopText(i === 0 ? "العرض" : "الطول", i === 0 ? "Width" : "Length") + ": " + value + " " + t("سم");
                                 if (chart.garments) return value + " " + t("سم");
                                 const unit = SIZE_FIELDS[chart.fields[i]][1];
                                 return value.join("–") + " " + t(unit);
@@ -1139,7 +1159,11 @@ function SizeHelper({ product, sizes, current, onPick }) {
                                     : h("button", { type: "button", onClick: () => onPick(variant), className: "rounded bg-[#F1C64A] px-2 py-1 text-xs font-bold text-[#22201E]" }, shopText("اختر " + label, "Choose " + label)))
                                     : h("span", { className: "text-xs text-[#F0A0A0]" }, shopText("غير متوفر", "Unavailable")));
                         }))
-                        : h("p", null, shopText("ما قدرنا نحدد مقاس من القياسات المتوفرة لهالمنتج.", "We couldn’t determine a size from the available measurements for this product."), " ", link)))));
+                        : h("p", null, chart?.directGarmentFit
+                            ? (values[0] < 58 && values[1] < 78
+                                ? shopText("قياسات قميصك أصغر من مقاسات الأوفر سايز المتوفرة. شوف أقسام المقاسات العادية.", "Your shirt is smaller than the available oversize options. Try our regular-size sections.")
+                                : shopText("ما حصلنا مقاس قريب من قياسات قميصك في الأوفر سايز.", "No oversize option closely matches your shirt measurements."))
+                            : shopText("ما قدرنا نحدد مقاس من القياسات المتوفرة لهالمنتج.", "We couldn’t determine a size from the available measurements for this product."), " ", link)))));
 }
 /* صور بطاقات الأقسام: من منتجات كل قسم، وبدون ما يتكرر نفس الفريق في أكثر من بطاقة.
    نبدأ بريال مدريد الكحلي إذا موجود، وبعدين نوزّع الفرق على البطاقات عشان تطلع منوّعة. */
