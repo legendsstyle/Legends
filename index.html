@@ -1048,7 +1048,7 @@ function sizeChartFor(product) {
         const file = url.pathname.slice(1);
         if (Object.hasOwn(SIZE_CHARTS, file)) return SIZE_CHARTS[file];
         if (file === "legends-oversize-size-chart.webp") {
-            return { fields: ["shirtWidth", "shirtLength"], garments: GARMENT_CHARTS[file], directGarmentFit: true };
+            return { fields: ["height", "weight"], garments: GARMENT_CHARTS[file], oversizeFit: true };
         }
         if (Object.hasOwn(GARMENT_CHARTS, file)) {
             return { fields: ["height", "weight"], garments: GARMENT_CHARTS[file] };
@@ -1079,6 +1079,18 @@ function recommendSizeRows(chart, values) {
     }
 
     const [height, weight] = values;
+    if (chart.oversizeFit) {
+        // Extrapolated from the existing 2XL training reference (58cm width, 95kg at 190cm).
+        // For a similar build, garment width is approximated from weight per unit height.
+        // Limit the recommendation to the narrow extrapolated band; this is not supplier sizing data.
+        if (height < 160 || height > 205 || weight <= 0) return [];
+        const referenceWeight = weight * 190 / height;
+        if (referenceWeight < 100 || referenceWeight > 120) return [];
+        const estimatedWidth = 58 + (referenceWeight - 95) * 0.2;
+        const distance = ([, width]) => Math.abs(width - estimatedWidth);
+        const best = Math.min(...chart.garments.map(distance));
+        return chart.garments.filter(row => Math.abs(distance(row) - best) < 0.000001);
+    }
     const reference = SIZE_CHARTS["legends-short-training-set.webp"].rows;
     const first = reference[0];
     const last = reference[reference.length - 1];
@@ -1097,7 +1109,11 @@ function recommendSizeRows(chart, values) {
 
 function SizeHelper({ product, sizes, current, onPick }) {
     const { t, isEnglish } = React.useContext(StoreLanguage);
-    const chart = sizeChartFor(product);
+    const baseChart = sizeChartFor(product);
+    const [fitMode, setFitMode] = useState("body");
+    const chart = baseChart?.oversizeFit && fitMode === "shirt"
+        ? { ...baseChart, fields: ["shirtWidth", "shirtLength"], directGarmentFit: true }
+        : baseChart;
     const shopText = (ar, en) => isEnglish ? en : ar;
     const [open, setOpen] = useState(false);
     const [measurements, setMeasurements] = useState(() => {
@@ -1124,6 +1140,10 @@ function SizeHelper({ product, sizes, current, onPick }) {
             t(open ? "إخفاء مساعد المقاس" : "وش مقاسي؟ ساعدني أختار")),
         open && h("div", { className: "mt-3 rounded-xl bg-[#22201E] p-3 space-y-3 ring-1 ring-[#3A3632]" },
             h(React.Fragment, null,
+                chart?.oversizeFit && h("div", { className: "grid grid-cols-2 gap-2" },
+                    ...[["body", "الطول والوزن", "Height & weight"], ["shirt", "قياس قميصي", "My shirt measurements"]].map(([mode, ar, en]) =>
+                        h("button", { key: mode, type: "button", "aria-pressed": fitMode === mode, onClick: () => setFitMode(mode), className: "rounded-lg px-2 py-2 text-xs font-bold " + (fitMode === mode ? "bg-[#F1C64A] text-[#22201E]" : "bg-[#332F2B] text-[#E7E3DE]") }, shopText(ar, en)))),
+                chart?.oversizeFit && !chart.directGarmentFit && h("p", { className: "text-xs text-[#C4BDB4]" }, shopText("اقتراح تقديري حسب طولك ووزنك. للمقاس الأدق، اختر قياس قميصي وقارن بالجدول.", "An estimate based on your height and weight. For a more accurate fit, compare your shirt measurements.")),
                 chart?.directGarmentFit && h("p", { className: "text-xs text-[#C4BDB4]" }, shopText("قيس قميص يناسبك وهو مفرود: عرض الصدر من تحت الإبط للإبط، والطول من الكتف للأسفل. بنقارن قياساته مع جدول الأوفر سايز.", "Lay a shirt that fits you flat. Measure across the chest from armpit to armpit, and from shoulder to hem.")),
                 h("div", { className: "grid grid-cols-2 gap-2" }, fieldKeys.map(key => {
                     const [label, unit, placeholder] = SIZE_FIELDS[key];
@@ -1146,7 +1166,7 @@ function SizeHelper({ product, sizes, current, onPick }) {
                             const variant = sizes.find(size => sizeFilterValue(size) === normalized);
                             const available = variant && product.variants.some(v => sizeFilterValue(v.size) === normalized && v.stock > 0);
                             const description = details.map((value, i) => {
-                                if (chart.directGarmentFit) return shopText(i === 0 ? "العرض" : "الطول", i === 0 ? "Width" : "Length") + ": " + value + " " + t("سم");
+                                if (chart.oversizeFit) return shopText(i === 0 ? "العرض" : "الطول", i === 0 ? "Width" : "Length") + ": " + value + " " + t("سم");
                                 if (chart.garments) return value + " " + t("سم");
                                 const unit = SIZE_FIELDS[chart.fields[i]][1];
                                 return value.join("–") + " " + t(unit);
@@ -1163,6 +1183,10 @@ function SizeHelper({ product, sizes, current, onPick }) {
                             ? (values[0] < 58 && values[1] < 78
                                 ? shopText("قياسات قميصك أصغر من مقاسات الأوفر سايز المتوفرة. شوف أقسام المقاسات العادية.", "Your shirt is smaller than the available oversize options. Try our regular-size sections.")
                                 : shopText("ما حصلنا مقاس قريب من قياسات قميصك في الأوفر سايز.", "No oversize option closely matches your shirt measurements."))
+                            : chart?.oversizeFit
+                            ? (values[0] >= 160 && values[0] <= 205 && values[1] * 190 / values[0] < 100
+                                ? shopText("مقاسات الأوفر سايز قد تكون واسعة عليك. شوف المقاسات العادية أو جرّب قياس قميصي للتأكد.", "The oversize options may be too loose. Try regular sizes or compare your shirt measurements.")
+                                : shopText("صعب نحدد مقاسك من الطول والوزن فقط. جرّب قياس قميصي للتأكد.", "Height and weight alone cannot determine your size. Compare your shirt measurements to check."))
                             : shopText("ما قدرنا نحدد مقاس من القياسات المتوفرة لهالمنتج.", "We couldn’t determine a size from the available measurements for this product."), " ", link)))));
 }
 /* صور بطاقات الأقسام: من منتجات كل قسم، وبدون ما يتكرر نفس الفريق في أكثر من بطاقة.
