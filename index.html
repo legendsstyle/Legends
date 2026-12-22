@@ -1741,11 +1741,10 @@ function CheckoutModal({ cart, onClose, onSubmit }) {
                         submitLock.current = false;
                         setSubmitting(false);
                     }
-                }, className: "w-full py-3 rounded-xl bg-[#C9A227] hover:bg-[#E3C15A] disabled:bg-[#332F2B] disabled:text-[#8A847B] text-[#22201E] font-display font-bold" }, t("\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0637\u0644\u0628"))))));
+                }, className: "w-full py-3 rounded-xl bg-[#C9A227] hover:bg-[#E3C15A] disabled:bg-[#332F2B] disabled:text-[#8A847B] text-[#22201E] font-display font-bold" }, t(submitting ? "جاري تأكيد الطلب…" : "تأكيد الطلب عبر واتساب"))))));
 }
-/* ============ تأكيد الطلب ============ */
-function OrderSuccessModal({ order, onClose }) {
-    const { t } = React.useContext(StoreLanguage);
+/* ============ التحويل المباشر إلى واتساب ============ */
+function orderWhatsAppUrl(order) {
     const waText = encodeURIComponent([
         `*LEGENDS | طلب جديد رقم ${order.id.slice(-5).replace(/^_/, "")}*`,
         "",
@@ -1762,18 +1761,7 @@ function OrderSuccessModal({ order, onClose }) {
         ...(Number(order.walletUsed) > 0 ? [`رصيد مستخدم: ${Number(order.walletUsed).toFixed(3)} ر.ع`] : []),
         `*إجمالي الطلب: ${Number(order.total).toFixed(3)} ر.ع.*`,
     ].join("\n"));
-    return (React.createElement("div", { className: "fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4" },
-        React.createElement("div", { className: "bg-[#2A2724] rounded-2xl max-w-sm w-full ring-1 ring-[#5A544C] p-6 text-center font-body space-y-4" },
-            React.createElement("div", { className: "w-14 h-14 rounded-full bg-[#F5F3F0] flex items-center justify-center mx-auto" },
-                React.createElement(Check, { className: "text-[#22201E]", size: 28 })),
-            React.createElement("h2", { className: "font-display font-bold text-[#F5F3F0] text-xl" }, t("\u062A\u0645 \u0627\u0633\u062A\u0644\u0627\u0645 \u0637\u0644\u0628\u0643!")),
-            React.createElement("p", { className: "text-[#A8A29A] text-sm" },
-                t("\u0631\u0642\u0645 \u0627\u0644\u0637\u0644\u0628 "),
-                React.createElement("span", { className: "text-[#C9A227] font-bold" },
-                    "#",
-                    order.id.slice(-5))),
-            React.createElement("a", { href: `https://wa.me/${STORE_WHATSAPP}?text=${waText}`, target: "_blank", rel: "noreferrer", className: "block w-full py-3 rounded-xl bg-[#C9A227] hover:bg-[#E3C15A] text-[#22201E] font-bold" }, t("\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0637\u0644\u0628 \u0639\u0628\u0631 \u0648\u0627\u062A\u0633\u0627\u0628")),
-            React.createElement("button", { onClick: onClose, className: "block w-full py-3 rounded-xl bg-[#332F2B] text-[#E7E3DE] font-bold" }, t("\u0645\u062A\u0627\u0628\u0639\u0629 \u0627\u0644\u062A\u0633\u0648\u0642")))));
+    return `https://wa.me/${STORE_WHATSAPP}?text=${waText}`;
 }
 /* ============ واجهة المتجر ============ */
 function useReveal() {
@@ -2142,7 +2130,6 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
     const [openProduct, setOpenProduct] = useState(null);
     const [showCart, setShowCart] = useState(false);
     const [showCheckout, setShowCheckout] = useState(false);
-    const [successOrder, setSuccessOrder] = useState(null);
     const sizeFilterRef = useRef(null);
     const [openSizeFilter, setOpenSizeFilter] = useState(false);
     const showSizeShortcut = GENDERS.includes(gender) && category !== "أحذية وإكسسوارات";
@@ -2276,11 +2263,14 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
             }
             return;
         }
-        try { await refreshProducts(); } catch (e) { }
+        const whatsappUrl = orderWhatsAppUrl({ ...(placedOrder || order), delivery: form.delivery });
         setCart([]);
         setShowCheckout(false);
         setShowCart(false);
-        setSuccessOrder({ ...(placedOrder || order), delivery: form.delivery });
+        // Navigate in the current tab to avoid mobile popup blockers after the server request.
+        window.location.assign(whatsappUrl);
+        // Refresh without delaying the WhatsApp handoff (e.g. if the app opens externally).
+        refreshProducts().catch(() => {});
     };
     return (React.createElement("div", { className: showMenSections ? "min-h-screen men-section-landing" : "min-h-screen catalog-light" + (isOffers ? " offers-page" : "") },
         React.createElement("header", { className: "sticky top-0 z-30 bg-[#22201E]/90 backdrop-blur border-b border-[#3A3632]" },
@@ -2365,8 +2355,7 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
                 stockReady && filtered.length === 0 && React.createElement("p", { className: "catalog-empty col-span-full text-center text-[#8A847B] py-12" }, selectedSize ? (isEnglish ? `No products in stock in size ${selectedSize}` : `ما فيه منتجات متوفرة بمقاس ${selectedSize} ضمن النتائج`) : shopBySize ? t("اختر مقاسك عشان تشوف المتوفر") : (category !== "الكل" && !search.trim() && (SECTIONS[gender] || []).some(sc => sc.name === category)) ? t("قريبًا — نجهّز منتجات هذا القسم") : t("\u0645\u0627 \u0641\u064A\u0647 \u0645\u0646\u062A\u062C\u0627\u062A \u0645\u0637\u0627\u0628\u0642\u0629")))),
         openProduct && React.createElement(ProductModal, { product: products.find(p=>p.id===openProduct.id) || openProduct, cart: cart, preferredSize: selectedSize, onClose: () => setOpenProduct(null), onAddToCart: addToCart }),
         showCart && React.createElement(CartModal, { cart: cart, products: products, onClose: () => setShowCart(false), onUpdateQty: updateQty, onRemove: removeItem, onCheckout: () => { setShowCart(false); setShowCheckout(true); } }),
-        showCheckout && React.createElement(CheckoutModal, { cart: cart, onClose: () => setShowCheckout(false), onSubmit: submitOrder }),
-        successOrder && React.createElement(OrderSuccessModal, { order: successOrder, onClose: () => setSuccessOrder(null) })));
+        showCheckout && React.createElement(CheckoutModal, { cart: cart, onClose: () => setShowCheckout(false), onSubmit: submitOrder })));
 }
 /* ============ نموذج إضافة/تعديل منتج (أدمن) ============ */
 function ProductForm({ initial, onSave, onAutoSave, onCancel }) {
@@ -3039,6 +3028,7 @@ const ENGLISH_LABELS = {
     "المنزل": "Home",
     "ملاحظات (اختياري)": "Notes (optional)",
     "تأكيد الطلب": "Place order",
+    "جاري تأكيد الطلب…": "Confirming order…",
     "تم استلام طلبك!": "We received your order!",
     "رقم الطلب ": "Order number ",
     "تأكيد الطلب عبر واتساب": "Confirm via WhatsApp",
