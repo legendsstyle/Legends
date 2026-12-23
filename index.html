@@ -2771,6 +2771,37 @@ function OffersAdmin({ products, saveProducts }) {
 
 
 /* ============ مراقبة محافظ الزبائن (لصاحب المتجر فقط) ============ */
+function CustomerLoginStats() {
+    const h = React.createElement;
+    const [summary,setSummary] = useState(null);
+    const [busy,setBusy] = useState(true);
+    const [error,setError] = useState("");
+    const requestRef = useRef(0);
+    async function load() {
+        const request = ++requestRef.current;
+        setBusy(true); setError("");
+        try {
+            const r = await sbRequest("rpc/wallet_admin_details",{method:"POST",body:JSON.stringify({p_phone:null})});
+            const d = await r.json();
+            if (!d?.summary || !Number.isFinite(Number(d.summary.accounts)) || d.summary.accounts == null) throw new Error("Invalid response");
+            if (requestRef.current === request) setSummary(d.summary);
+        } catch(e) {
+            if (requestRef.current === request) {setSummary(null);setError("تعذّر تحميل إحصائيات الحسابات. حاول مرة ثانية.");}
+        } finally { if (requestRef.current === request) setBusy(false); }
+    }
+    useEffect(()=>{load(); return ()=>{requestRef.current += 1;};},[]);
+    const fmtCount = n => n == null ? "—" : Number(n).toLocaleString("ar-OM");
+    const metric = (label,value) => h("div",{className:"bg-[#2A2724] rounded-xl p-4 ring-1 ring-[#3A3632]"},h("p",{className:"text-[#A8A29A] text-xs mb-2"},label),h("p",{className:"font-display font-black text-[#C9A227] text-2xl"},fmtCount(value)));
+    return h("section",{className:"space-y-2"},
+        h("div",{className:"flex items-center justify-between gap-2"},
+            h("h2",{className:"text-[#F5F3F0] font-display font-bold text-lg"},"إحصائيات تسجيل الدخول"),
+            h("button",{type:"button",disabled:busy,onClick:load,className:"bg-[#332F2B] text-[#F5F3F0] rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-50"},busy?"جاري التحديث...":"تحديث")),
+        h("div",{className:"grid grid-cols-2 gap-3"},
+            metric("إجمالي حسابات الزبائن المسجلة",summary?.accounts),
+            metric("زبائن بجلسة دخول سارية",summary?.activeAccounts)),
+        error && h("p",{role:"alert",className:"text-[#F0A0A0] text-xs"},error),
+        h("p",{className:"text-[#A8A29A] text-xs"},"كل حساب يُحسب مرة واحدة. جلسة الدخول السارية لا تعني أن الزبون يتصفّح الآن."));
+}
 function WalletsAdmin() {
     const h = React.createElement;
     const [phone, setPhone] = useState("");
@@ -2809,7 +2840,7 @@ function WalletsAdmin() {
         h("div",{className:"flex items-center justify-between gap-2"},
             h("h1",{className:"font-display font-black text-xl"},"محافظ الزبائن"),
             h("button",{type:"button",disabled:busy,onClick:()=>load(result?result.phone:null),className:"text-xs font-bold bg-[#332F2B] rounded-lg px-3 py-2 disabled:opacity-50"},"تحديث")),
-        summary && h("div",{className:"grid grid-cols-2 gap-3"},metric("عدد المحافظ",summary.accounts),metric("إجمالي الأرصدة المتاحة",money(summary.totalBalance),true)),
+        summary && h("div",{className:"grid grid-cols-2 gap-3"},metric("عدد حسابات الزبائن المسجلة",summary.accounts),metric("زبائن بجلسة دخول سارية",summary.activeAccounts ?? "—"),metric("إجمالي الأرصدة المتاحة",money(summary.totalBalance),true)),
         h("form",{onSubmit:search,className:panel+" space-y-3"},
             h("label",{className:"block text-sm font-bold"},"رقم هاتف الزبون",
                 h("input",{value:phone,disabled:busy,onChange:e=>{setPhone(e.target.value);setResult(null);setSearched(false);setError("");},type:"tel",dir:"ltr",placeholder:"9XXXXXXX",maxLength:20,required:true,className:walletField+" mt-2"})),
@@ -2944,6 +2975,7 @@ function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts
             tab === "recovery" && React.createElement(PasswordRecoveryAdmin, null),
             tab === "visitors" && React.createElement(VisitorsAdmin, { products }),
             tab === "overview" && (React.createElement("div", { className: "space-y-6" },
+                React.createElement(CustomerLoginStats, null),
                 React.createElement("div", { className: "grid grid-cols-2 md:grid-cols-4 gap-3" },
                     React.createElement("div", { className: "bg-[#2A2724] rounded-xl p-4 ring-1 ring-[#3A3632]" },
                         React.createElement("p", { className: "text-[#8A847B] text-xs" }, "\u0639\u062F\u062F \u0627\u0644\u0645\u0646\u062A\u062C\u0627\u062A"),
