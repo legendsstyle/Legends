@@ -2763,9 +2763,88 @@ function OffersAdmin({ products, saveProducts }) {
                     h("button", { disabled: busy || !OFFERS_SUPPORTED, onClick: () => remove(p), className: "bg-[#3A1D1D] text-[#F0A0A0] rounded-lg px-3 py-2 text-sm disabled:opacity-50" }, "إلغاء العرض"))))));
 }
 
+
+/* ============ مراقبة محافظ الزبائن (لصاحب المتجر فقط) ============ */
+function WalletsAdmin() {
+    const h = React.createElement;
+    const [phone, setPhone] = useState("");
+    const [result, setResult] = useState(null);
+    const [summary, setSummary] = useState(null);
+    const [searched, setSearched] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+    const [historyTab, setHistoryTab] = useState("movements");
+    const requestRef = useRef(0);
+    const money = value => Number(value || 0).toFixed(3) + " ر.ع";
+    const date = value => new Date(value).toLocaleString("ar-OM", {timeZone:"Asia/Muscat",day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
+    const panel = "bg-[#2A2724] rounded-xl p-4 ring-1 ring-[#3A3632]";
+    const metric = (label,value,accent=false) => h("div",{className:panel+" min-w-0"},h("p",{className:"text-xs text-[#C4BDB4] mb-2"},label),h("p",{className:"font-bold break-words "+(accent?"text-[#6EE7A8]":"text-[#F5F3F0]")+" text-lg"},value));
+    async function load(value) {
+        const request = ++requestRef.current;
+        setBusy(true); setError(""); setResult(null); setSearched(Boolean(value));
+        try {
+            const r = await sbRequest("rpc/wallet_admin_details",{method:"POST",body:JSON.stringify({p_phone:value || null})});
+            const d = await r.json();
+            if (requestRef.current !== request) return;
+            if (!d?.summary) throw new Error("Invalid response");
+            setSummary(d.summary); setResult(d.customer || null);
+        } catch(e) {
+            if (requestRef.current === request) { setSummary(null); setError("تعذّر جلب البيانات. تأكد من تسجيل دخول الإدارة وحاول مرة أخرى."); }
+        } finally { if(requestRef.current===request) setBusy(false); }
+    }
+    useEffect(() => { load(null); return () => { requestRef.current += 1; }; }, []);
+    function search(e) {
+        e.preventDefault();
+        const normalized = normalizeOmaniPhone(phone);
+        if (!isValidOmaniPhone(normalized)) {setError("أدخل رقم جوال عُماني صحيح.");return;}
+        load(normalized);
+    }
+    return h("section",{className:"space-y-4 text-[#F5F3F0]"},
+        h("div",{className:"flex items-center justify-between gap-2"},
+            h("h1",{className:"font-display font-black text-xl"},"محافظ الزبائن"),
+            h("button",{type:"button",disabled:busy,onClick:()=>load(result?result.phone:null),className:"text-xs font-bold bg-[#332F2B] rounded-lg px-3 py-2 disabled:opacity-50"},"تحديث")),
+        summary && h("div",{className:"grid grid-cols-2 gap-3"},metric("عدد المحافظ",summary.accounts),metric("إجمالي الأرصدة المتاحة",money(summary.totalBalance),true)),
+        h("form",{onSubmit:search,className:panel+" space-y-3"},
+            h("label",{className:"block text-sm font-bold"},"رقم هاتف الزبون",
+                h("input",{value:phone,disabled:busy,onChange:e=>{setPhone(e.target.value);setResult(null);setSearched(false);setError("");},type:"tel",dir:"ltr",placeholder:"9XXXXXXX",maxLength:20,required:true,className:walletField+" mt-2"})),
+            h("button",{type:"submit",disabled:busy,className:"w-full py-3 rounded-xl bg-[#C9A227] text-[#22201E] font-bold disabled:opacity-50"},"بحث عن المحفظة")),
+        busy&&h("p",{role:"status",className:"text-center text-sm text-[#C4BDB4] py-3"},"جاري جلب الرصيد المحدث..."),
+        error&&h("p",{role:"alert",className:"text-sm text-[#F0A0A0]"},error),
+        !busy&&!error&&searched&&!result&&h("p",{className:panel+" text-center text-[#C4BDB4]"},"لا توجد محفظة مسجلة بهذا الرقم."),
+        result&&h("div",{className:"space-y-4"},
+            h("div",{className:panel+" space-y-2"},
+                h("p",{className:"text-base font-bold"},result.name||"زبون"),
+                h("p",{className:"text-sm text-[#C4BDB4]",dir:"ltr",style:{textAlign:"right"}},result.phone),
+                h("p",{className:"text-xs text-[#C4BDB4] mt-3"},"الرصيد الفعلي المتاح"),
+                h("p",{className:"text-3xl font-black text-[#6EE7A8]"},money(result.balance)),
+                h("p",{className:"text-xs text-[#C4BDB4]"},"من قاعدة البيانات مباشرة — حدّث الرصيد قبل اعتماد الطلب.")),
+            h("div",{className:"grid grid-cols-2 gap-3"},
+                metric("الكاش باك المكتسب من الطلبات المسلّمة",money(result.totals.cashbackEarned),true),
+                metric("الرصيد المستخدم في الطلبات غير الملغاة",money(result.totals.balanceUsed)),
+                metric("الرصيد المسترد من الطلبات الملغاة",money(result.totals.balanceRefunded)),
+                metric("عدد الطلبات المرتبطة بالمحفظة",result.totals.orderCount)),
+            h("div",{className:"flex flex-wrap gap-2"},[["movements","حركات الرصيد"],["orders","الطلبات"]].map(([key,label])=>h("button",{key,type:"button",onClick:()=>setHistoryTab(key),className:"rounded-lg px-4 py-2 text-sm font-bold "+(historyTab===key?"bg-[#F5F3F0] text-[#22201E]":"bg-[#332F2B] text-[#C4BDB4]")},label))),
+            historyTab==="movements"&&h("div",{className:"space-y-2"},
+                h("p",{className:"text-xs text-[#A8A29A]"},"آخر 100 حركة مسجلة منذ تفعيل السجل. الرصيد الافتتاحي هو الرصيد عند بدء التسجيل."),
+                result.movements.length===0&&h("p",{className:panel+" text-sm"},"لا توجد حركات مسجلة."),
+                result.movements.map(m=>h("div",{key:m.id,className:panel+" flex flex-wrap items-center justify-between gap-3"},
+                    h("div",null,h("p",{className:"font-bold text-sm"},m.kind==="opening"?"الرصيد الافتتاحي":Number(m.delta)>0?"زيادة الرصيد":"خصم من الرصيد"),h("p",{className:"text-xs text-[#A8A29A]"},date(m.recordedAt))),
+                    h("div",{className:"text-left"},h("p",{className:"font-bold "+(m.kind==="opening"||Number(m.delta)>0?"text-[#6EE7A8]":"text-[#F0A0A0]")},m.kind==="opening"?money(m.newBalance):(Number(m.delta)>0?"+":"")+money(m.delta)),h("p",{className:"text-xs text-[#C4BDB4]"},"بعد الحركة: "+money(m.newBalance)))))),
+            historyTab==="orders"&&h("div",{className:"space-y-2"},
+                h("p",{className:"text-xs text-[#A8A29A]"},"آخر 100 طلب مرتبط بالمحفظة، حسب تاريخ إنشاء الطلب."),
+                result.orders.length===0&&h("p",{className:panel+" text-sm"},"لا توجد طلبات مرتبطة بهذه المحفظة."),
+                result.orders.map(o=>h("div",{key:o.id,className:panel+" space-y-2 text-sm"},
+                    h("div",{className:"flex justify-between items-center gap-2"},h("p",{className:"font-bold"},"طلب #"+o.id.slice(-5)),h("p",{className:"text-[#C9A227] text-xs"},o.status)),
+                    h("p",{className:"text-xs text-[#A8A29A]"},date(o.createdAt)),
+                    h("p",{className:"text-[#C4BDB4]"},(o.status==="ملغي"?"رصيد مستخدم ثم مسترد: ":"رصيد مستخدم: ")+money(o.used)),
+                    h("p",{className:"text-[#C4BDB4]"},(o.status==="تم التسليم"?"كاش باك مضاف: ":o.status==="ملغي"?"كاش باك ملغى: ":"كاش باك متوقع: ")+money(o.cashback)),
+                    h("p",{className:"text-[#C4BDB4]"},"قيمة الطلب بعد المحفظة: "+money(o.total)))))));
+}
+
 function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts, refreshOrders, onExit, onSignOut, onError }) {
     const [tab, setTab] = useState("overview");
     useEffect(() => {
+        if (tab === "wallets") return;
         if (tab !== "orders") { refreshProducts(); return; }
         refreshOrders();
         const timer = setInterval(refreshOrders, 30000);
@@ -2847,7 +2926,7 @@ function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts
                     React.createElement("button", { onClick: onExit, className: "text-sm text-[#A8A29A] flex items-center gap-1 whitespace-nowrap" },
                         React.createElement(ChevronLeft, { size: 16 }),
                         " \u0631\u062C\u0648\u0639 \u0644\u0644\u0645\u062A\u062C\u0631"))),
-            React.createElement("div", { className: "max-w-5xl mx-auto px-4 flex flex-wrap gap-1 pb-2" }, [["overview", "نظرة عامة", LayoutGrid], ["products", "المنتجات", Package], ["offers", "العروض", Package], ["orders", "الطلبات", ClipboardList], ["teams", "مراجعة الفرق", LayoutGrid], ["customers", "صور الزبائن", Plus], ["recovery", "استرجاع الحسابات", LayoutGrid], ["visitors", "الزوار", LayoutGrid]].map(([id, label, Icon]) => (React.createElement("button", { key: id, onClick: () => setTab(id), className: `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-bold ${tab === id ? "bg-[#F5F3F0] text-[#22201E]" : "text-[#A8A29A]"}` },
+            React.createElement("div", { className: "max-w-5xl mx-auto px-4 flex flex-wrap gap-1 pb-2" }, [["overview", "نظرة عامة", LayoutGrid], ["products", "المنتجات", Package], ["offers", "العروض", Package], ["orders", "الطلبات", ClipboardList], ["wallets", "محافظ الزبائن", LayoutGrid], ["teams", "مراجعة الفرق", LayoutGrid], ["customers", "صور الزبائن", Plus], ["recovery", "استرجاع الحسابات", LayoutGrid], ["visitors", "الزوار", LayoutGrid]].map(([id, label, Icon]) => (React.createElement("button", { key: id, onClick: () => setTab(id), className: `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-bold ${tab === id ? "bg-[#F5F3F0] text-[#22201E]" : "text-[#A8A29A]"}` },
                 React.createElement(Icon, { size: 14 }),
                 " ",
                 label))))),
@@ -2855,6 +2934,7 @@ function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts
             tab === "offers" && React.createElement(OffersAdmin, { products, saveProducts }),
             tab === "teams" && React.createElement(TeamAudit,{products,saveProducts}),
             tab === "customers" && React.createElement(CustomerPhotosAdmin, null),
+            tab === "wallets" && React.createElement(WalletsAdmin, null),
             tab === "recovery" && React.createElement(PasswordRecoveryAdmin, null),
             tab === "visitors" && React.createElement(VisitorsAdmin, { products }),
             tab === "overview" && (React.createElement("div", { className: "space-y-6" },
