@@ -1793,6 +1793,14 @@ function CheckoutModal({ cart, onClose, onSubmit }) {
                 }, className: "w-full py-3 rounded-xl bg-[#C9A227] hover:bg-[#E3C15A] disabled:bg-[#332F2B] disabled:text-[#8A847B] text-[#22201E] font-display font-bold" }, t(submitting ? "جاري تأكيد الطلب…" : "تأكيد الطلب عبر واتساب"))))));
 }
 /* ============ التحويل المباشر إلى واتساب ============ */
+// Admin follow-up only: open the customer's chat without sending or changing order status.
+function customerOrderWhatsAppUrl(order) {
+    const local = normalizeOmaniPhone(order.phone).replace(/^(?:\+968|00968|968)/, "");
+    if (!/^[79][0-9]{7}$/.test(local)) return null;
+    const number = String(order.id || "").slice(-5).replace(/^_/, "");
+    const message = "السلام عليكم، معك LEGENDS STYLE 👋🏻\nوصلنا طلبك رقم #" + number + " من الموقع، بغينا نتأكد إذا حاب تثبّت الطلب أو لا؟";
+    return "https://wa.me/968" + local + "?text=" + encodeURIComponent(message);
+}
 function orderWhatsAppUrl(order) {
     const waText = encodeURIComponent([
         `*LEGENDS | طلب جديد رقم ${order.id.slice(-5).replace(/^_/, "")}*`,
@@ -3065,10 +3073,12 @@ function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts
                         React.createElement("p", { className: "text-xs text-[#C4BDB4]" }, "الحجز حتى " + new Date(o.reservationExpiresAt).toLocaleString("ar-OM", { timeZone: "Asia/Muscat", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) + " بتوقيت عُمان"),
                         React.createElement("button", { disabled: new Date(o.reservationExpiresAt).getTime() <= Date.now(), onClick: () => { if (window.confirm("هل استلمت كامل المبلغ المطلوب؟")) updateOrderStatus(o.id, "قيد التجهيز"); }, className: "w-full py-2 rounded-lg bg-[#1E3A2C] text-[#6EE7A8] text-sm font-bold disabled:opacity-50" }, "تأكيد استلام الدفع")),
 
-                    React.createElement("p", { className: "text-xs text-[#8A847B]" },
-                        o.phone,
-                        " \u00B7 ",
-                        o.city),
+                    React.createElement("div", { className: "flex flex-wrap items-center gap-2 text-xs text-[#8A847B]" },
+                        o.status === "جديد" && !o.paidAt && customerOrderWhatsAppUrl(o)
+                            ? React.createElement("a", { href: customerOrderWhatsAppUrl(o), target: "_blank", rel: "noopener noreferrer", className: "inline-flex items-center gap-2 px-3 py-2.5 rounded-lg border border-[#2F7854] bg-[#1E3A2C] text-[#6EE7A8] font-bold hover:bg-[#264A37]", "aria-label": "تواصل مع الزبون عبر واتساب " + o.phone },
+                                "تواصل واتساب", React.createElement("span", { dir: "ltr", style: { unicodeBidi: "isolate" } }, o.phone))
+                            : React.createElement("span", { dir: "ltr", style: { unicodeBidi: "isolate" } }, o.phone),
+                        o.city && React.createElement("span", null, " · ", o.city)),
                     typeof o.notes === "string" && o.notes.trim() && React.createElement("p", {
                         className: "text-sm text-[#C4BDB4] whitespace-pre-wrap break-words"
                     }, o.notes),
