@@ -1778,6 +1778,7 @@ function CheckoutModal({ cart, onClose, onSubmit }) {
                 React.createElement("label", { className: "flex items-center gap-2 text-sm text-[#C4BDB4]" },
                     React.createElement("input", { type: "checkbox", checked: saveData, onChange: e => setSaveData(e.target.checked), className: "w-4 h-4 accent-[#C9A227]" }),
                     t("احفظ بياناتي على هذا الجهاز للطلبات الجاية")),
+                React.createElement("p", { className: "text-xs text-[#C4BDB4] bg-[#332F2B] rounded-lg px-3 py-2" }, t("بعد تأكيد الطلب تُحجز القطع لمدة ساعة. أكمل الدفع عبر واتساب خلال المهلة.")),
                 React.createElement("button", { disabled: !canSubmit || submitting, onClick: async () => {
                     if (submitLock.current) return;
                     submitLock.current = true;
@@ -1808,6 +1809,7 @@ function orderWhatsAppUrl(order) {
         "",
         ...(Number(order.walletUsed) > 0 ? [`رصيد مستخدم: ${Number(order.walletUsed).toFixed(3)} ر.ع`] : []),
         `*إجمالي الطلب: ${Number(order.total).toFixed(3)} ر.ع.*`,
+        ...(order.paidAt ? ["تم الدفع بالكامل من المحفظة."] : order.reservationExpiresAt ? [`الحجز حتى: ${new Date(order.reservationExpiresAt).toLocaleString("ar-OM", { timeZone: "Asia/Muscat", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })} (توقيت عُمان). يرجى إتمام الدفع خلال المهلة.`] : []),
     ].join("\n"));
     return `https://wa.me/${STORE_WHATSAPP}?text=${waText}`;
 }
@@ -2761,8 +2763,14 @@ function OffersAdmin({ products, saveProducts }) {
                     h("button", { disabled: busy || !OFFERS_SUPPORTED, onClick: () => remove(p), className: "bg-[#3A1D1D] text-[#F0A0A0] rounded-lg px-3 py-2 text-sm disabled:opacity-50" }, "إلغاء العرض"))))));
 }
 
-function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts, onExit, onSignOut, onError }) {
+function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts, refreshOrders, onExit, onSignOut, onError }) {
     const [tab, setTab] = useState("overview");
+    useEffect(() => {
+        if (tab !== "orders") { refreshProducts(); return; }
+        refreshOrders();
+        const timer = setInterval(refreshOrders, 30000);
+        return () => clearInterval(timer);
+    }, [tab]);
     const [editing, setEditing] = useState(null);
     const [showForm, setShowForm] = useState(false);
     const [productSearch, setProductSearch] = useState("");
@@ -2822,7 +2830,7 @@ function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts
     const updateOrderStatus = async (orderId, status) => {
         try {
             const updated = await updateOrderStatusDB(orderId, status);
-            await saveOrders(orders.map(o => o.id === orderId ? updated : o));
+            await saveOrders(current => current.map(o => o.id === orderId ? updated : o));
             if (status === "ملغي") { try { await refreshProducts(); } catch (e) { } }
         }
         catch (e) {
@@ -2932,7 +2940,13 @@ function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts
                             o.id.slice(-5),
                             " \u00B7 ",
                             o.customerName),
-                        React.createElement("select", { value: o.status, onChange: e => updateOrderStatus(o.id, e.target.value), className: `text-xs font-bold px-2 py-1 rounded-lg outline-none ${statusColor[o.status]}` }, ["جديد", "قيد التجهيز", "تم التسليم", "ملغي"].map(s => React.createElement("option", { key: s, value: s }, s)))),
+                        React.createElement("select", { value: o.status, disabled: o.status === "ملغي", onChange: e => updateOrderStatus(o.id, e.target.value), className: `text-xs font-bold px-2 py-1 rounded-lg outline-none ${statusColor[o.status]}` }, (o.status === "ملغي" ? ["ملغي"] : o.paidAt ? ["قيد التجهيز", "تم التسليم", "ملغي"] : o.reservationExpiresAt && o.status === "جديد" ? ["جديد", "ملغي"] : ["جديد", "قيد التجهيز", "تم التسليم", "ملغي"]).map(s => React.createElement("option", { key: s, value: s }, s === "جديد" && o.reservationExpiresAt ? "بانتظار الدفع" : s)))),
+                    o.status === "ملغي" && o.cancelReason === "reservation_expired" && React.createElement("p", { className: "text-xs text-[#F0A0A0]" }, "انتهت مهلة الحجز — تم تحرير المخزون"),
+                    o.status !== "ملغي" && o.paidAt && React.createElement("p", { className: "text-xs text-[#6EE7A8] font-bold" }, "تم تأكيد الدفع"),
+                    o.status === "جديد" && o.reservationExpiresAt && !o.paidAt && React.createElement("div", { className: "rounded-lg bg-[#332F2B] p-3 space-y-2" },
+                        React.createElement("p", { className: "text-xs text-[#C4BDB4]" }, "الحجز حتى " + new Date(o.reservationExpiresAt).toLocaleString("ar-OM", { timeZone: "Asia/Muscat", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) + " بتوقيت عُمان"),
+                        React.createElement("button", { disabled: new Date(o.reservationExpiresAt).getTime() <= Date.now(), onClick: () => { if (window.confirm("هل استلمت كامل المبلغ المطلوب؟")) updateOrderStatus(o.id, "قيد التجهيز"); }, className: "w-full py-2 rounded-lg bg-[#1E3A2C] text-[#6EE7A8] text-sm font-bold disabled:opacity-50" }, "تأكيد استلام الدفع")),
+
                     React.createElement("p", { className: "text-xs text-[#8A847B]" },
                         o.phone,
                         " \u00B7 ",
@@ -3080,6 +3094,7 @@ const ENGLISH_LABELS = {
     "تم استلام طلبك!": "We received your order!",
     "رقم الطلب ": "Order number ",
     "تأكيد الطلب عبر واتساب": "Confirm via WhatsApp",
+    "بعد تأكيد الطلب تُحجز القطع لمدة ساعة. أكمل الدفع عبر واتساب خلال المهلة.": "After confirming, items are reserved for one hour. Complete payment via WhatsApp within that time.",
     "متابعة التسوق": "Continue shopping",
     "تصفّح الآن ←": "Shop now",
     "قطعة متوفرة": "Items in stock",
@@ -3368,15 +3383,17 @@ function App() {
     useEffect(() => {
         refreshProducts().finally(() => setLoading(false));
     }, []);
-    const saveOrders = async (updated) => { setOrders(updated); };
+    const orderRequest = useRef(0);
+    const saveOrders = async (updated) => { orderRequest.current += 1; setOrders(updated); };
     const addOrder = async (order) => {
         const updated = [...orders, order];
         await saveOrders(updated);
     };
     const refreshOrders = async () => {
+        const request = ++orderRequest.current;
         try {
             const o = await window.storage.get("orders", true);
-            setOrders(JSON.parse(o.value));
+            if (request === orderRequest.current) setOrders(JSON.parse(o.value));
         }
         catch (e) { }
     };
@@ -3419,7 +3436,7 @@ function App() {
                 ? (gender === null
                     ? React.createElement(LandingView, { products: products, stockReady: !loading && !productLoadError, onPick: openCatalog })
                     : gender === TEAM_SHOP ? React.createElement(TeamPicker,{products,stockReady: !loading && !productLoadError,onPick:g => g ? openCatalog(g) : backToCatalog(null)}) : React.createElement(StoreView, { key: gender, products: products, cart: cart, setCart: setCart, onOrderPlaced: addOrder, saveProducts: saveProducts, refreshProducts: refreshProducts, gender: gender, stockReady: !loading && !productLoadError, menSection, onMenSection: section => openCatalog(gender, section), onBack: () => backToCatalog(menSection ? gender : gender.startsWith(TEAM_PREFIX) ? TEAM_SHOP : null) }))
-                : React.createElement(AdminView, { products: products, orders: orders, saveProducts: saveProducts, saveOrders: saveOrders, refreshProducts: refreshProducts, onError: setSaveError, onSignOut: handleSignOut, onExit: () => { goToStore(); refreshProducts(); } })));
+                : React.createElement(AdminView, { products: products, orders: orders, saveProducts: saveProducts, saveOrders: saveOrders, refreshProducts: refreshProducts, refreshOrders: refreshOrders, onError: setSaveError, onSignOut: handleSignOut, onExit: () => { goToStore(); refreshProducts(); } })));
 }
 ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App, null));
 }, {once:true});
