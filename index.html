@@ -2886,8 +2886,65 @@ function WalletsAdmin() {
                     h("p",{className:"text-[#C4BDB4]"},"قيمة الطلب بعد المحفظة: "+money(o.total)))))));
 }
 
+/* صور الطلبات: الربط بمعرّف المنتج فقط، وليس الاسم أو ترتيب العرض. */
+function AdminOrderItem({ item, product }) {
+    const productId = item.productId == null ? "" : String(item.productId);
+    const thumb = product && (product.thumbUrl || product.fullUrl || product.image);
+    const full = product && (product.fullUrl || product.thumbUrl || product.image);
+    const [fallback, setFallback] = useState(null);
+    const [failed, setFailed] = useState(null);
+    const [zoomFailed, setZoomFailed] = useState(false);
+    const [zoomOpen, setZoomOpen] = useState(false);
+    const imageRef = useRef(null);
+    const dialogRef = useRef(null);
+    const triggerRef = useRef(null);
+    const archived = !product && Object.hasOwn(bundledFiles, productId);
+    useEffect(() => {
+        if (thumb || !productId || (!product && !archived)) return;
+        let alive = true;
+        const load = () => {
+            const request = archived ? bundledImage(productId) : loadProductImage(productId);
+            request.then(value => { if (alive) setFallback({ id: productId, value }); })
+                .catch(() => { if (alive) setFallback({ id: productId, value: null }); });
+        };
+        const unobserve = imageRef.current && typeof IntersectionObserver === "function"
+            ? observeCatalogImage(imageRef.current, null, load) : (load(), null);
+        return () => { alive = false; unobserve?.(); };
+    }, [productId, thumb, !!product, archived]);
+    const src = thumb || (fallback?.id === productId ? fallback.value : null);
+    const available = !!src && failed !== src;
+    const loading = !src && !!productId && (!!product || archived) && fallback?.id !== productId;
+    const zoomSrc = zoomFailed ? src : (full || src);
+    const label = item.name || (product && product.name) || "منتج";
+    const openPhoto = () => {
+        if (!available || !dialogRef.current) return;
+        setZoomFailed(false);
+        dialogRef.current.showModal();
+        setZoomOpen(true);
+    };
+    return React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 12, padding: 10, border: "1px solid #3A3632", borderRadius: 12, background: "#22201E" } },
+        React.createElement("div", { ref: imageRef, style: { width: 82, height: 92, flex: "0 0 82px", borderRadius: 8, overflow: "hidden", background: "#332F2B", display: "grid", placeItems: "center" } },
+            available
+                ? React.createElement("button", { ref: triggerRef, type: "button", onClick: openPhoto, "aria-label": "تكبير صورة " + label, title: "تكبير الصورة", style: { width: "100%", height: "100%", padding: 0, border: 0, background: "transparent", cursor: "zoom-in" } },
+                    React.createElement("img", { src, alt: label, loading: "lazy", decoding: "async", onError: () => setFailed(src), style: { width: "100%", height: "100%", objectFit: "contain", display: "block" } }))
+                : React.createElement("span", { style: { fontSize: 10, padding: 4, textAlign: "center", color: "#C4BDB4" } }, loading ? "تحميل الصورة…" : "الصورة غير متوفرة")),
+        React.createElement("div", { style: { minWidth: 0, flex: 1, overflowWrap: "anywhere" } },
+            React.createElement("p", { style: { color: "#F5F3F0", fontWeight: 700, fontSize: 14, margin: "0 0 6px" } }, label),
+            React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: 6, fontSize: 12 } },
+                React.createElement("span", { style: { color: "#F5F3F0", background: "#332F2B", borderRadius: 6, padding: "3px 7px" } }, "المقاس: ", item.size || "—"),
+                React.createElement("span", { style: { color: "#C4BDB4", background: "#332F2B", borderRadius: 6, padding: "3px 7px" } }, "اللون: ", item.color || "—"),
+                React.createElement("span", { style: { color: "#E3C15A", background: "#3E3312", borderRadius: 6, padding: "3px 7px", fontWeight: 700 } }, "الكمية: ", item.qty)),
+            archived && React.createElement("p", { style: { fontSize: 11, color: "#C9A227", marginTop: 4 } }, "منتج محذوف — صورة مؤرشفة إن توفرت")),
+        React.createElement("dialog", { ref: dialogRef, "aria-label": label, onClose: () => { setZoomOpen(false); triggerRef.current?.focus(); }, onClick: e => { if (e.target === e.currentTarget) dialogRef.current.close(); }, style: { margin: "auto", padding: 16, width: "min(92vw, 520px)", maxHeight: "90dvh", background: "#2A2724", border: "1px solid #5A544C", borderRadius: 16, color: "#F5F3F0", overflow: "auto" } },
+            React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 12 } },
+                React.createElement("strong", null, label),
+                React.createElement("button", { type: "button", autoFocus: true, onClick: () => dialogRef.current.close(), style: { padding: "8px 12px", background: "#332F2B", borderRadius: 8, color: "#F5F3F0" } }, "إغلاق")),
+            zoomOpen && available && React.createElement("img", { src: zoomSrc, alt: label, loading: "lazy", onError: () => { if (!zoomFailed) setZoomFailed(true); }, style: { width: "100%", maxHeight: "70dvh", objectFit: "contain" } }),
+            React.createElement("p", { style: { textAlign: "center", color: "#C4BDB4", marginTop: 10, fontSize: 13 } }, "المقاس: ", item.size || "—", " · اللون: ", item.color || "—", " · الكمية: ", item.qty)));
+}
 function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts, refreshOrders, onExit, onSignOut, onError }) {
     const [tab, setTab] = useState("overview");
+    const orderProductsById = useMemo(() => new Map(products.map(p => [String(p.id), p])), [products]);
     useEffect(() => {
         if (tab === "wallets") return;
         if (tab !== "orders") { refreshProducts(); return; }
@@ -3082,15 +3139,7 @@ function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts
                     typeof o.notes === "string" && o.notes.trim() && React.createElement("p", {
                         className: "text-sm text-[#C4BDB4] whitespace-pre-wrap break-words"
                     }, o.notes),
-                    React.createElement("div", { className: "text-sm text-[#A8A29A] space-y-0.5" }, o.items.map((it, i) => React.createElement("p", { key: i },
-                        "- ",
-                        it.name,
-                        " (",
-                        it.size,
-                        "/",
-                        it.color,
-                        ") \u00D7 ",
-                        it.qty))),
+                    React.createElement("div", { className: "space-y-2" }, (o.items || []).map((it, i) => React.createElement(AdminOrderItem, { key: i, item: it, product: orderProductsById.get(String(it.productId)) }))),
                     React.createElement("p", { className: "font-display font-bold text-[#C9A227]" }, fmt(o.total)))))))),
         showForm && React.createElement(ProductForm, { initial: editing, onSave: saveProduct, onAutoSave: autoSaveProduct, onCancel: () => { setShowForm(false); setEditing(null); } })));
 }
