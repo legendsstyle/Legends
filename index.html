@@ -1778,7 +1778,7 @@ function CheckoutModal({ cart, onClose, onSubmit }) {
                 React.createElement("label", { className: "flex items-center gap-2 text-sm text-[#C4BDB4]" },
                     React.createElement("input", { type: "checkbox", checked: saveData, onChange: e => setSaveData(e.target.checked), className: "w-4 h-4 accent-[#C9A227]" }),
                     t("احفظ بياناتي على هذا الجهاز للطلبات الجاية")),
-                React.createElement("p", { className: "text-xs text-[#C4BDB4] bg-[#332F2B] rounded-lg px-3 py-2" }, t("بعد تأكيد الطلب تُحجز القطع لمدة ساعة. أكمل الدفع عبر واتساب خلال المهلة.")),
+                React.createElement("p", { className: "text-xs text-[#C4BDB4] bg-[#332F2B] rounded-lg px-3 py-2" }, t("بعد تأكيد الطلب تُحجز القطع لمدة 24 ساعة. أكمل الدفع عبر واتساب خلال المهلة.")),
                 React.createElement("button", { disabled: !canSubmit || submitting, onClick: async () => {
                     if (submitLock.current) return;
                     submitLock.current = true;
@@ -3271,7 +3271,7 @@ const ENGLISH_LABELS = {
     "تم استلام طلبك!": "We received your order!",
     "رقم الطلب ": "Order number ",
     "تأكيد الطلب عبر واتساب": "Confirm via WhatsApp",
-    "بعد تأكيد الطلب تُحجز القطع لمدة ساعة. أكمل الدفع عبر واتساب خلال المهلة.": "After confirming, items are reserved for one hour. Complete payment via WhatsApp within that time.",
+    "بعد تأكيد الطلب تُحجز القطع لمدة 24 ساعة. أكمل الدفع عبر واتساب خلال المهلة.": "After confirming, items are reserved for 24 hours. Complete payment via WhatsApp within that time.",
     "متابعة التسوق": "Continue shopping",
     "تصفّح الآن ←": "Shop now",
     "قطعة متوفرة": "Items in stock",
