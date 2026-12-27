@@ -2944,6 +2944,17 @@ function AdminOrderItem({ item, product }) {
 }
 function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts, refreshOrders, onExit, onSignOut, onError }) {
     const [tab, setTab] = useState("overview");
+    const [orderStatusFilter, setOrderStatusFilter] = useState("جديد");
+    const orderGroups = useMemo(() => {
+        const groups = { "جديد": [], "قيد التجهيز": [], "تم التسليم": [], "ملغي": [], other: [] };
+        for (const order of orders) {
+            const group = Object.hasOwn(groups, order.status) ? order.status : "other";
+            groups[group].push(order);
+        }
+        for (const group of Object.values(groups)) group.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+        return groups;
+    }, [orders]);
+    const visibleOrders = orderGroups[orderStatusFilter];
     const orderProductsById = useMemo(() => new Map(products.map(p => [String(p.id), p])), [products]);
     useEffect(() => {
         if (tab === "wallets") return;
@@ -3115,8 +3126,13 @@ function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts
                             React.createElement("button", { onClick: () => deleteProduct(p.id), className: "w-8 h-8 rounded-lg bg-[#3A1D1D] text-[#F0A0A0] flex items-center justify-center" },
                                 React.createElement(Trash2, { size: 14 }))))))))),
             tab === "orders" && (React.createElement("div", { className: "space-y-3" },
-                orders.length === 0 && React.createElement("p", { className: "text-[#8A847B] text-center py-10" }, "\u0645\u0627 \u0641\u064A\u0647 \u0637\u0644\u0628\u0627\u062A \u0644\u0633\u0627"),
-                [...orders].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).map(o => (React.createElement("div", { key: o.id, className: "bg-[#2A2724] rounded-xl p-4 ring-1 ring-[#3A3632] space-y-2" },
+                React.createElement("div", { className: "grid grid-cols-2 md:grid-cols-4 gap-2", role: "group", "aria-label": "تصنيف الطلبات" },
+                    [["جديد", "الطلبات الجديدة"], ["قيد التجهيز", "قيد التجهيز"], ["تم التسليم", "تم التسليم"], ["ملغي", "الطلبات الملغية"], ...(orderGroups.other.length || orderStatusFilter === "other" ? [["other", "حالات أخرى"]] : [])].map(([status, label]) =>
+                        React.createElement("button", { key: status, type: "button", onClick: () => setOrderStatusFilter(status), "aria-pressed": orderStatusFilter === status, className: "rounded-xl p-3 text-sm font-bold flex flex-col items-start gap-1 text-start " + (statusColor[status] || "bg-[#332F2B] text-[#C4BDB4]") + (orderStatusFilter === status ? " ring-2 ring-[#F5F3F0]" : " ring-1 ring-[#3A3632]") },
+                            React.createElement("span", null, label),
+                            React.createElement("span", { className: "text-xl font-black tabular-nums" }, orderGroups[status].length)))),
+                visibleOrders.length === 0 && React.createElement("p", { className: "text-[#8A847B] text-center py-10" }, "لا توجد طلبات في هذا القسم"),
+                visibleOrders.map(o => (React.createElement("div", { key: o.id, className: "bg-[#2A2724] rounded-xl p-4 ring-1 ring-[#3A3632] space-y-2" },
                     React.createElement("div", { className: "flex items-center justify-between" },
                         React.createElement("p", { className: "font-bold text-[#F5F3F0]" },
                             "#",
