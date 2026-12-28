@@ -1722,6 +1722,7 @@ function CheckoutModal({ cart, onClose, onSubmit }) {
     const [useBalance, setUseBalance] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const submitLock = useRef(false);
+    const closeCheckout = () => { if (!submitLock.current) onClose(); };
     const applyWallet = (profile) => {
         setAccount(profile);
         setUseBalance(false);
@@ -1744,7 +1745,7 @@ function CheckoutModal({ cart, onClose, onSubmit }) {
     const city = form.city.trim();
     const canSubmit = !checkingWallet && Boolean(form.name.trim() && validPhone && city && form.delivery);
     const walletCredit = useBalance && account ? Math.min(total, Number(account.balance)) : 0;
-    return (React.createElement("div", { className: "fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4", onClick: onClose },
+    return (React.createElement("div", { className: "fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4", onClick: closeCheckout },
         React.createElement("div", { className: "bg-[#2A2724] rounded-2xl max-w-md w-full ring-1 ring-[#3A3632] font-body", onClick: e => e.stopPropagation() },
             React.createElement("div", { className: "flex items-center justify-between p-4 border-b border-[#3A3632]" },
                 React.createElement("h2", { className: "font-display font-bold text-[#F5F3F0] text-lg" }, t("\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062A\u0648\u0635\u064A\u0644")),
@@ -1838,25 +1839,59 @@ function AdminOrderWhatsApp({ order }) {
         copyStatus === "manual" && React.createElement("label", { className: "w-full text-[#C4BDB4]" }, "اضغط مطولاً لنسخ الرقم:",
             React.createElement("input", { type: "text", readOnly: true, dir: "ltr", value: links.phone, onFocus: e => e.target.select(), onClick: e => e.target.select(), className: "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0]" })));
 }
-function orderWhatsAppUrl(order) {
-    const waText = encodeURIComponent([
-        `*LEGENDS | طلب جديد رقم ${order.id.slice(-5).replace(/^_/, "")}*`,
-        "",
-        "*بيانات الطلب*",
-        `الاسم: ${order.customerName}`,
-        `الرقم: ${order.phone}`,
-        `المدينة: ${order.city || "—"}`,
-        `توصيل للمكتب / للمنزل: ${order.delivery}`,
-        "",
-        "*تفاصيل الطلب*",
-        ...order.items.map(item =>
-            `${item.name} | المقاس: ${item.size} | الخيار: ${item.color ?? "عادي"} | الكمية: ${item.qty}`),
-        "",
-        ...(Number(order.walletUsed) > 0 ? [`رصيد مستخدم: ${Number(order.walletUsed).toFixed(3)} ر.ع`] : []),
-        `*إجمالي الطلب: ${Number(order.total).toFixed(3)} ر.ع.*`,
-        ...(order.paidAt ? ["تم الدفع بالكامل من المحفظة."] : order.reservationExpiresAt ? [`الحجز حتى: ${new Date(order.reservationExpiresAt).toLocaleString("ar-OM", { timeZone: "Asia/Muscat", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })} (توقيت عُمان). يرجى إتمام الدفع خلال المهلة.`] : []),
-    ].join("\n"));
-    return `https://wa.me/${STORE_WHATSAPP}?text=${waText}`;
+// Checkout handoff: links only; never create or modify an order.
+const ORDER_RECEIPT_KEY = "legends-order-handoff-v1";
+function makeOrderReceipt(order) {
+    if (!order || typeof order.id !== "string" || !order.id || !Number.isFinite(Number(order.total))) throw new Error("Invalid order response");
+    return { id: order.id, total: Number(order.total), paid: Boolean(order.paidAt), expiresAt: order.reservationExpiresAt || null, savedAt: Date.now() };
+}
+function loadOrderReceipt() {
+    try {
+        const receipt = JSON.parse(sessionStorage.getItem(ORDER_RECEIPT_KEY) || "null");
+        return receipt && typeof receipt.id === "string" && Number.isFinite(receipt.total) && Date.now() - receipt.savedAt < 86400000 ? receipt : null;
+    } catch { return null; }
+}
+function saveOrderReceipt(receipt) {
+    try { receipt ? sessionStorage.setItem(ORDER_RECEIPT_KEY, JSON.stringify(receipt)) : sessionStorage.removeItem(ORDER_RECEIPT_KEY); } catch {}
+}
+function storeOrderWhatsAppLinks(receipt, userAgent, maxTouchPoints) {
+    const message = "السلام عليكم، عندي طلب من موقع LEGENDS STYLE.\nطلب #" + receipt.id.slice(-5).replace(/^_/, "") + "\nالمرجع: " + receipt.id + "\n" +
+        (receipt.paid ? "تم الدفع بالكامل من المحفظة." : "المبلغ المتبقي: " + receipt.total.toFixed(3) + " ر.ع.\nأريد إتمام الطلب.");
+    const query = "phone=" + STORE_WHATSAPP + "&text=" + encodeURIComponent(message);
+    const mobile = /Android|iPhone|iPad|iPod/i.test(userAgent) || (/Macintosh/i.test(userAgent) && maxTouchPoints > 1);
+    return { mobile, message, primary: (mobile ? "whatsapp://send?" : "https://web.whatsapp.com/send?") + query,
+        alternative: "https://api.whatsapp.com/send?" + query };
+}
+function OrderHandoff({ receipt, onClose }) {
+    const { t, formatPrice } = React.useContext(StoreLanguage);
+    const [copyStatus, setCopyStatus] = useState("");
+    const messageRef = useRef(null);
+    const links = storeOrderWhatsAppLinks(receipt, navigator.userAgent, navigator.maxTouchPoints);
+    const copyMessage = async () => {
+        try {
+            await navigator.clipboard.writeText(links.message);
+            setCopyStatus(t("تم نسخ رسالة الطلب"));
+        } catch {
+            messageRef.current?.focus();
+            messageRef.current?.select();
+            setCopyStatus(t("اضغط مطولاً على الرسالة لنسخها."));
+        }
+    };
+    return React.createElement("div", { className: "fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4", role: "dialog", "aria-modal": true, "aria-labelledby": "order-handoff-title" },
+        React.createElement("div", { className: "bg-[#2A2724] rounded-2xl max-w-md w-full ring-1 ring-[#3A3632] font-body p-5 space-y-3 max-h-[90dvh] overflow-auto text-[#F5F3F0]" },
+            React.createElement("h2", { id: "order-handoff-title", className: "font-display font-bold text-xl text-[#6EE7A8]" }, t("تم استلام طلبك!")),
+            React.createElement("p", { className: "text-sm text-[#C4BDB4]" }, t("طلبك مسجّل. افتح واتساب وأرسل الرسالة لإتمام الطلب، ولا تحتاج تسوي طلب جديد.")),
+            React.createElement("div", { className: "bg-[#332F2B] rounded-xl p-3 space-y-2" },
+                React.createElement("div", { className: "text-sm" }, t("رقم الطلب "), React.createElement("strong", { dir: "ltr", className: "break-all" }, receipt.id)),
+                React.createElement("div", { className: "font-bold text-[#F1C64A]" }, receipt.paid ? t("تم الدفع بالكامل من المحفظة.") : t("المبلغ المتبقي") + ": " + formatPrice(receipt.total.toFixed(3))),
+                !receipt.paid && receipt.expiresAt && React.createElement("div", { className: "text-sm text-[#C4BDB4]" }, t("مدة الحجز حتى") + ": " + new Date(receipt.expiresAt).toLocaleString(undefined, { timeZone: "Asia/Muscat", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) + " (" + t("توقيت عُمان") + ")")),
+            React.createElement("a", { href: links.primary, target: links.mobile ? undefined : "_blank", rel: "noopener noreferrer", className: "block text-center rounded-xl py-3 bg-[#1E623E] text-white font-bold" }, t("فتح واتساب وإتمام الطلب")),
+            React.createElement("a", { href: links.alternative, target: "_blank", rel: "noopener noreferrer", className: "block text-center rounded-xl py-3 bg-[#332F2B] text-[#F5F3F0] font-bold" }, t("فتح واتساب برابط بديل")),
+            React.createElement("p", { className: "text-sm text-[#C4BDB4]" }, t("إذا ما فتح واتساب، انسخ الرسالة وأرسلها يدويًا لرقم المتجر:"), " ", React.createElement("strong", { dir: "ltr", className: "select-all" }, "+" + STORE_WHATSAPP)),
+            React.createElement("textarea", { ref: messageRef, readOnly: true, value: links.message, rows: 4, "aria-label": t("رسالة الطلب"), className: "w-full bg-[#332F2B] rounded-lg p-2 text-sm text-[#F5F3F0]" }),
+            React.createElement("button", { type: "button", onClick: copyMessage, className: "w-full text-center rounded-xl py-2 bg-[#332F2B] font-bold" }, t("نسخ رسالة الطلب")),
+            copyStatus && React.createElement("p", { role: "status", className: "text-sm text-[#6EE7A8]" }, copyStatus),
+            React.createElement("button", { type: "button", onClick: onClose, className: "w-full py-2 text-[#C4BDB4] underline text-sm" }, t("متابعة التسوق"))));
 }
 /* ============ واجهة المتجر ============ */
 function useReveal() {
@@ -2214,7 +2249,7 @@ function OfferCard({ product, onOpen }) {
                 h("strong", null, product.price > 0 ? money(product.price) : (isEnglish ? "Price unavailable" : "السعر غير محدد"))),
             sale && h("div", { className: "offer-saving" }, (isEnglish ? "Save " : "وفّرت ") + money(product.oldPrice - product.price))));
 }
-function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refreshProducts, gender, menSection, stockReady, onBack, onMenSection }) {
+function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refreshProducts, gender, menSection, stockReady, onBack, onMenSection, orderSubmitLock, onOrderReceipt }) {
     const { t, isEnglish } = React.useContext(StoreLanguage);
     const [search, setSearch] = useState("");
     const isOffers = gender === "عروض";
@@ -2329,7 +2364,10 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
     };
     const removeItem = (idx) => setCart(prev => prev.filter((_, i) => i !== idx));
     const submitOrder = async (form) => {
+        if (orderSubmitLock.current || !cart.length) return;
+        orderSubmitLock.current = true;
         let placedOrder = null;
+        let receipt;
         const order = {
             id: genId("order"),
             customerName: form.name,
@@ -2349,23 +2387,25 @@ function StoreView({ products, cart, setCart, onOrderPlaced, saveProducts, refre
         try {
             // خصم ذري على الخادم — يمنع بيع نفس القطعة مرتين
             placedOrder = await placeOrderDB(order);
+            receipt = makeOrderReceipt(placedOrder);
         }
         catch (e) {
+            orderSubmitLock.current = false;
             const msg = (e && e.message) || String(e);
             if (/Insufficient|not found/i.test(msg)) {
                 alert(t("عذراً، إحدى القطع نفدت للتو. حدّث الصفحة وراجع سلتك."));
             } else {
-                alert(t("تعذّر إتمام الطلب حالياً: ") + msg);
+                alert(t("تعذّر تأكيد نتيجة الطلب. تواصل معنا قبل إعادة المحاولة لتجنب تكرار الطلب.") + "\n+" + STORE_WHATSAPP);
             }
             return;
         }
-        const whatsappUrl = orderWhatsAppUrl({ ...(placedOrder || order), delivery: form.delivery });
+        // Store the server-confirmed receipt before allowing any WhatsApp action.
+        saveOrderReceipt(receipt);
         setCart([]);
         setShowCheckout(false);
         setShowCart(false);
-        // Navigate in the current tab to avoid mobile popup blockers after the server request.
-        window.location.assign(whatsappUrl);
-        // Refresh without delaying the WhatsApp handoff (e.g. if the app opens externally).
+        onOrderReceipt(receipt);
+        // All retries are links from the receipt, not another order submission.
         refreshProducts().catch(() => {});
     };
     return (React.createElement("div", { className: showMenSections ? "min-h-screen men-section-landing" : "min-h-screen catalog-light" + (isOffers ? " offers-page" : "") },
@@ -3324,6 +3364,19 @@ const ENGLISH_LABELS = {
     "رقم الطلب ": "Order number ",
     "تأكيد الطلب عبر واتساب": "Confirm via WhatsApp",
     "بعد تأكيد الطلب تُحجز القطع لمدة 24 ساعة. أكمل الدفع عبر واتساب خلال المهلة.": "After confirming, items are reserved for 24 hours. Complete payment via WhatsApp within that time.",
+    "طلبك مسجّل. افتح واتساب وأرسل الرسالة لإتمام الطلب، ولا تحتاج تسوي طلب جديد.": "Your order is saved. Open WhatsApp and send the message to complete it. Do not place another order.",
+    "تم الدفع بالكامل من المحفظة.": "Paid in full with your wallet.",
+    "المبلغ المتبقي": "Amount due",
+    "مدة الحجز حتى": "Reservation until",
+    "توقيت عُمان": "Oman time",
+    "فتح واتساب وإتمام الطلب": "Open WhatsApp to complete order",
+    "فتح واتساب برابط بديل": "Open WhatsApp using alternative link",
+    "إذا ما فتح واتساب، انسخ الرسالة وأرسلها يدويًا لرقم المتجر:": "If WhatsApp does not open, copy the message and send it manually to the store number:",
+    "رسالة الطلب": "Order message",
+    "نسخ رسالة الطلب": "Copy order message",
+    "تم نسخ رسالة الطلب": "Order message copied",
+    "اضغط مطولاً على الرسالة لنسخها.": "Press and hold the message to copy it.",
+    "تعذّر تأكيد نتيجة الطلب. تواصل معنا قبل إعادة المحاولة لتجنب تكرار الطلب.": "Could not confirm the order result. Contact us before retrying to avoid duplicate orders.",
     "متابعة التسوق": "Continue shopping",
     "تصفّح الآن ←": "Shop now",
     "قطعة متوفرة": "Items in stock",
@@ -3533,6 +3586,9 @@ function App() {
     const [products, setProducts] = useState([]);
     const [orders, setOrders] = useState([]);
     const [cart, setCart] = useState([]);
+    const [orderReceipt, setOrderReceipt] = useState(loadOrderReceipt);
+    const orderSubmitLock = useRef(Boolean(orderReceipt));
+    const dismissOrderReceipt = () => { saveOrderReceipt(null); setOrderReceipt(null); orderSubmitLock.current = false; };
     const [loading, setLoading] = useState(true);
     const [view, setView] = useState("store");
     const [isOwner, setIsOwner] = useState(false);
@@ -3659,12 +3715,13 @@ function App() {
         !adminRoute && React.createElement("div", { className: "flex justify-center bg-[#22201E] px-4 py-3" },
             React.createElement(WalletPromo, { active: walletActive, onOpen: () => setShowWallet(true) })),
         !adminRoute && showWallet && React.createElement(WalletPanel, { onClose: () => setShowWallet(false) }),
+        view === "store" && !adminRoute && orderReceipt && React.createElement(OrderHandoff, { receipt: orderReceipt, onClose: dismissOrderReceipt }),
         adminRoute && !isOwner
             ? React.createElement(OwnerLogin, { checking: checkingOwner, onSignedIn: handleOwnerSignedIn, onBack: goToStore })
             : view === "store"
                 ? (gender === null
                     ? React.createElement(LandingView, { products: products, stockReady: !loading && !productLoadError, onPick: openCatalog })
-                    : gender === TEAM_SHOP ? React.createElement(TeamPicker,{products,stockReady: !loading && !productLoadError,onPick:g => g ? openCatalog(g) : backToCatalog(null)}) : React.createElement(StoreView, { key: gender, products: products, cart: cart, setCart: setCart, onOrderPlaced: addOrder, saveProducts: saveProducts, refreshProducts: refreshProducts, gender: gender, stockReady: !loading && !productLoadError, menSection, onMenSection: section => openCatalog(gender, section), onBack: () => backToCatalog(menSection ? gender : gender.startsWith(TEAM_PREFIX) ? TEAM_SHOP : null) }))
+                    : gender === TEAM_SHOP ? React.createElement(TeamPicker,{products,stockReady: !loading && !productLoadError,onPick:g => g ? openCatalog(g) : backToCatalog(null)}) : React.createElement(StoreView, { key: gender, products: products, cart: cart, setCart: setCart, onOrderPlaced: addOrder, orderSubmitLock, onOrderReceipt: setOrderReceipt, saveProducts: saveProducts, refreshProducts: refreshProducts, gender: gender, stockReady: !loading && !productLoadError, menSection, onMenSection: section => openCatalog(gender, section), onBack: () => backToCatalog(menSection ? gender : gender.startsWith(TEAM_PREFIX) ? TEAM_SHOP : null) }))
                 : React.createElement(AdminView, { products: products, orders: orders, saveProducts: saveProducts, saveOrders: saveOrders, refreshProducts: refreshProducts, refreshOrders: refreshOrders, onError: setSaveError, onSignOut: handleSignOut, onExit: () => { goToStore(); refreshProducts(); } })));
 }
 ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App, null));
