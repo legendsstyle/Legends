@@ -1684,11 +1684,50 @@ async function walletRequest(action, body) {
     return result.json();
 }
 const walletField = "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0]";
+function MarketingPreference({phone}) {
+    const {isEnglish}=React.useContext(StoreLanguage), h=React.createElement;
+    const lang=(ar,en)=>isEnglish?en:ar;
+    const [status,setStatus]=useState(""),[busy,setBusy]=useState(true),[error,setError]=useState(false);
+    const lock=useRef(false);
+    const update=async action=>{
+        if(lock.current)return;
+        lock.current=true;setBusy(true);setError(false);
+        try{
+            const token=walletToken();
+            if(!token)throw Error("No session");
+            const r=await walletRequest("marketing_preference",{p_token:token,p_action:action});
+            if(!["active","pending","revoked","not_subscribed"].includes(r?.status))throw Error("Invalid response");
+            if(walletToken()===token)setStatus(r.status);
+        }catch{setError(true);}
+        finally{lock.current=false;setBusy(false);}
+    };
+    useEffect(()=>{update("get");},[]);
+    const message="السلام عليكم، أوافق على استقبال عروض LEGENDS STYLE والمنتجات الجديدة عبر واتساب. رقم حسابي: "+String(phone||"");
+    const query="phone="+STORE_WHATSAPP+"&text="+encodeURIComponent(message);
+    const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Macintosh/i.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+    const btn={padding:"9px 12px",borderRadius:9,fontWeight:700,background:"#164E9C",color:"#fff"};
+    return h("section",{className:"space-y-2 text-sm",style:{padding:12,border:"1px solid #8491A3",borderRadius:12}},
+        h("h3",{className:"font-bold"},lang("عروض LEGENDS STYLE عبر واتساب","LEGENDS STYLE WhatsApp offers")),
+        h("p",null,lang("استقبل الجديد والعروض الخاصة. الاشتراك اختياري ويمكن إلغاؤه في أي وقت.","Get new arrivals and exclusive offers. Unsubscribe any time.")),
+        error&&h("p",{role:"alert"},lang("تعذّر تحديث الاشتراك. حاول مرة أخرى.","Couldn't update subscription. Try again.")),
+        busy&&h("p",{role:"status"},lang("جاري التحميل…","Loading…")),
+        status==="active"&&h("p",{className:"font-bold",role:"status"},lang("✓ اشتراكك مفعّل","✓ Subscribed")),
+        status==="pending"&&h("div",{className:"space-y-2"},
+            h("p",{className:"font-bold"},lang("◷ بانتظار تأكيد رقم واتساب","◷ Awaiting WhatsApp confirmation")),
+            h("p",null,lang("احفظ رقم المتجر في جهات اتصالك ثم أرسل رسالة الاشتراك من نفس رقم حسابك.","Save our number in contacts and send the subscription message from your registered number.")),
+            h("a",{href:(mobile?"whatsapp://send?":"https://web.whatsapp.com/send?")+query,style:{...btn,display:"block",textAlign:"center",background:"#155E75"}},lang("فتح واتساب لتأكيد الاشتراك","Open WhatsApp to confirm")),
+            h("a",{href:"https://api.whatsapp.com/send?"+query,target:"_blank",rel:"noopener noreferrer",className:"block underline"},lang("رابط واتساب بديل","Alternative WhatsApp link"))),
+        ["not_subscribed","revoked"].includes(status)&&h("button",{type:"button",disabled:busy,onClick:()=>update("request"),style:btn},lang("＋ اشترك في العروض","＋ Subscribe to offers")),
+        ["pending","active"].includes(status)&&h("button",{type:"button",disabled:busy,onClick:()=>{if(window.confirm(lang("إلغاء الاشتراك في العروض؟","Unsubscribe from offers?")))update("unsubscribe");},style:{...btn,background:"#394657",border:"2px dashed #C4BDB4"}},lang("✕ إلغاء الاشتراك","✕ Unsubscribe")),
+        error&&!status&&h("button",{type:"button",disabled:busy,onClick:()=>update("get"),style:btn},lang("إعادة المحاولة","Retry")));
+}
+
 function WalletPanel({ onClose, onAccount }) {
     const h = React.createElement;
     const { formatPrice, t } = React.useContext(StoreLanguage);
     const [profile, setProfile] = useState(null);
     const [register, setRegister] = useState(false);
+    const [wantMarketing, setWantMarketing] = useState(false);
     const [recover, setRecover] = useState(false);
     const [resetCode, setResetCode] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
@@ -1729,6 +1768,11 @@ function WalletPanel({ onClose, onAccount }) {
             });
             if (result.error) throw new Error(result.error);
             setWalletSession(result.token);
+            if (register && wantMarketing) {
+                try { await walletRequest("marketing_preference", {p_token:result.token,p_action:"request"}); }
+                catch { setNotice(t("تعذّر حفظ اشتراك العروض. يمكنك المحاولة من حسابك.")); }
+            }
+            setWantMarketing(false);
             setPassword("");
             setProfile(result);
             onAccount?.(result);
@@ -1761,6 +1805,7 @@ function WalletPanel({ onClose, onAccount }) {
                 h("p", null, profile.name),
                 h("p", { className: "text-xl font-bold text-[#C9A227]" }, formatPrice(Number(profile.balance).toFixed(3))),
                 h("p", { className: "text-sm" }, t("ينضاف ١٠٪ من قيمة المنتجات المدفوعة بعد تسليم الطلب.")),
+                h(MarketingPreference,{phone:profile.phone}),
                 h("button", { type: "button", disabled: busy, onClick: logout, className: button }, t("تسجيل الخروج")))
             : h("form", { onSubmit: submit, className: "space-y-3" },
                 !recover && h("p", { className: "text-sm text-[#C4BDB4]" }, t("سجّل دخولك أو أنشئ حساب عشان تفعّل محفظتك وتكسب الكاش باك قبل الطلب.")),
@@ -1773,9 +1818,10 @@ function WalletPanel({ onClose, onAccount }) {
                 recover && input("رمز الاسترجاع", { value: resetCode, dir: "ltr", autoComplete: "off", maxLength: 32, onChange: e => setResetCode(e.target.value.trim()) }),
                 input(recover ? "كلمة المرور الجديدة" : "كلمة المرور", { type: "password", value: password, minLength: 8, maxLength: 72, autoComplete: register || recover ? "new-password" : "current-password", onChange: e => setPassword(e.target.value) }),
                 recover && input("تأكيد كلمة المرور الجديدة", { type: "password", value: confirmPassword, minLength: 8, maxLength: 72, autoComplete: "new-password", onChange: e => setConfirmPassword(e.target.value) }),
+                register && !recover && h("label",{className:"flex items-start gap-2 text-sm"},h("input",{type:"checkbox",checked:wantMarketing,onChange:e=>setWantMarketing(e.target.checked),disabled:busy,style:{width:20,height:20,flexShrink:0,accentColor:"#93C5FD"}}),t("أرغب باستقبال عروض LEGENDS STYLE والمنتجات الجديدة عبر واتساب (اختياري، ويمكن إلغاء الاشتراك).")),
                 h("button", { type: "submit", className: button, disabled: busy }, t(recover ? "تغيير كلمة المرور" : register ? "إنشاء حساب" : "تسجيل الدخول")),
                 !register && !recover && h("button", { type: "button", className: "block underline text-sm text-[#C9A227]", disabled: busy, onClick: () => { setRecover(true); setPassword(""); setError(""); setNotice(""); } }, t("نسيت كلمة المرور؟")),
-                h("button", { type: "button", className: "block underline text-sm", disabled: busy, onClick: () => { if (recover) {setRecover(false); setRegister(false); setResetCode(""); setConfirmPassword("");} else setRegister(!register); setPassword(""); setError(""); setNotice(""); } },
+                h("button", { type: "button", className: "block underline text-sm", disabled: busy, onClick: () => { if (recover) {setRecover(false); setRegister(false); setResetCode(""); setConfirmPassword("");} else setRegister(!register); setWantMarketing(false); setPassword(""); setError(""); setNotice(""); } },
                     t(recover || register ? "عندي حساب" : "إنشاء حساب")))));
 }
 
@@ -3106,6 +3152,98 @@ function AdminOrderItem({ item, product }) {
             zoomOpen && available && React.createElement("img", { src: zoomSrc, alt: label, loading: "lazy", onError: () => { if (!zoomFailed) setZoomFailed(true); }, style: { width: "100%", maxHeight: "70dvh", objectFit: "contain" } }),
             React.createElement("p", { style: { textAlign: "center", color: "#C4BDB4", marginTop: 10, fontSize: 13 } }, "المقاس: ", item.size || "—", " · اللون: ", item.color || "—", " · الكمية: ", item.qty)));
 }
+/* Marketing: export only verified opt-ins. No sending or WhatsApp automation. */
+function marketingContactsVCard(contacts) {
+    const seen=new Set(), cards=[];
+    for(const row of contacts){
+        const phone=String(row.phone||"").trim();
+        if(row.status!=="active"||!row.verified_at||!/^[79][0-9]{7}$/.test(phone)||seen.has(phone))continue;
+        seen.add(phone);
+        const label="LEGENDS "+phone;
+        cards.push(["BEGIN:VCARD","VERSION:3.0","N:"+label+";;;;","FN:"+label,"TEL;TYPE=CELL:+968"+phone,"END:VCARD"].join("\r\n"));
+    }
+    return {content:cards.length?cards.join("\r\n")+"\r\n":"",count:cards.length};
+}
+function MarketingAdmin() {
+    const h=React.createElement;
+    const [data,setData]=useState(null),[filter,setFilter]=useState("pending"),[query,setQuery]=useState("");
+    const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[file,setFile]=useState(null);
+    const [draft,setDraft]=useState("وصل الجديد 😎🔥\nعينك ع الأطقم الجديدة من LEGENDS STYLE!\nتصفح واطلب من الموقع:\nhttps://legends-style.com\n\nلإيقاف رسائل العروض رد بكلمة إلغاء.");
+    const fileRef=useRef(null),lock=useRef(false),draftRef=useRef(null),alive=useRef(true);
+    const clearFile=()=>{if(fileRef.current){URL.revokeObjectURL(fileRef.current);fileRef.current=null;}setFile(null);};
+    const request=async(action,body={})=>{
+        const res=await sbRequest("rpc/wallet_admin_marketing_"+action,{method:"POST",body:JSON.stringify(body)});
+        return res.json();
+    };
+    const run=async operation=>{
+        if(lock.current)return;
+        lock.current=true;setBusy(true);setNotice("");clearFile();
+        try{await operation();}
+        catch{if(alive.current)setNotice("تعذّر تنفيذ العملية. حدّث القائمة وحاول مرة ثانية.");}
+        finally{lock.current=false;if(alive.current)setBusy(false);}
+    };
+    const readList=async()=>{
+        const result=await request("list");
+        if(!Array.isArray(result?.contacts))throw Error("Invalid response");
+        if(alive.current)setData(result);
+        return result;
+    };
+    const refresh=()=>run(readList);
+    useEffect(()=>{alive.current=true;refresh();return()=>{alive.current=false;if(fileRef.current)URL.revokeObjectURL(fileRef.current);};},[]);
+    const contacts=data?.contacts||[];
+    const groups={pending:contacts.filter(c=>c.status==="pending"),active:contacts.filter(c=>c.status==="active"),revoked:contacts.filter(c=>c.status==="revoked")};
+    const statuses={pending:["◷ بانتظار التأكيد","new"],active:["✓ مشتركون","delivered"],revoked:["✕ ألغوا الاشتراك","cancelled"]};
+    const rows=groups[filter].filter(c=>String(c.name||"").includes(query.trim())||String(c.phone||"").includes(query.trim()));
+    const update=(row,action)=>{
+        const question=action==="confirm"?"هل استلمت رسالة موافقة صريحة من واتساب الرقم +968"+row.phone+" نفسه؟":"إلغاء اشتراك الرقم +968"+row.phone+"؟ احذفه أيضاً من قوائم البث في واتساب.";
+        if(!window.confirm(question))return;
+        run(async()=>{await request("update",{p_account_id:row.id,p_action:action});await readList();if(alive.current)setNotice(action==="confirm"?"✓ تم تفعيل الاشتراك":"✓ تم إلغاء الاشتراك. احذف الرقم من قائمة البث في واتساب.");});
+    };
+    const exportFile=()=>run(async()=>{
+        const fresh=await readList();
+        if(!alive.current)return;
+        const vcard=marketingContactsVCard(fresh.contacts);
+        if(!vcard.count){setNotice("لا يوجد مشتركون مؤكدون للتصدير.");return;}
+        const url=URL.createObjectURL(new Blob([vcard.content],{type:"text/vcard;charset=utf-8"}));
+        fileRef.current=url;setFile({url,count:vcard.count});
+        setNotice("✓ الملف جاهز. نزّله وافتحه في تطبيق جهات الاتصال.");
+    });
+    const copyDraft=async()=>{
+        try{await navigator.clipboard.writeText(draft);setNotice("✓ تم نسخ رسالة الحملة. ألصقها في قائمة البث.");}
+        catch{draftRef.current?.focus();draftRef.current?.select();setNotice("انسخ الرسالة المحددة يدوياً.");}
+    };
+    const cardStyle={background:"#2A2724",border:"2px solid #8491A3",borderRadius:12,padding:12};
+    return h("section",{className:"space-y-4"},
+        h("h2",{className:"font-display font-bold text-xl"},"حملات واتساب"),
+        h("p",{className:"text-sm text-[#C4BDB4]"},"واتساب Business العادي · التصدير والإرسال يدويان. لا تُرسل رسائل لمن لم يوافق."),
+        h("div",{className:"grid grid-cols-2 md:grid-cols-4 gap-3"},
+            h("div",{style:cardStyle},h("p",{className:"text-xs"},"الحسابات المسجلة"),h("strong",{className:"text-2xl"},data?.registered_count??"—")),
+            Object.entries(statuses).map(([key,[label,state]])=>h("button",{key,type:"button",className:"text-start font-bold","aria-pressed":filter===key,"data-admin-state":state,onClick:()=>setFilter(key)},
+                h("span",{className:"block"},label),h("strong",{className:"text-2xl block"},data?groups[key].length:"—"),filter===key&&h("span",{className:"text-xs"},"✓ محدد")))),
+        h("div",{className:"flex flex-wrap items-center gap-2"},
+            h("button",{type:"button","data-admin-action":"neutral",disabled:busy,onClick:refresh},"↻ تحديث القائمة"),
+            h("button",{type:"button","data-admin-action":"save",disabled:busy||!groups.active.length,onClick:exportFile},"↓ تجهيز ملف جهات الاتصال (VCF)")),
+        file&&h("div",{style:cardStyle,className:"space-y-2"},
+            h("p",null,"عدد المشتركين في الملف: "+file.count),
+            h("a",{href:file.url,download:"LEGENDS-WhatsApp-Subscribers.vcf","data-admin-action":"save"},"↓ تنزيل ملف جهات الاتصال"),
+            h("p",{className:"text-xs"},"الملف يحتوي أرقاماً شخصية. احفظه على جهازك فقط. قبل كل حملة حدّث القائمة واحذف الملغين من واتساب.")),
+        notice&&h("p",{role:"status",className:"text-sm font-bold"},notice),
+        h("div",{style:cardStyle,className:"space-y-2"},
+            h("h3",{className:"font-bold"},"رسالة الحملة"),
+            h("textarea",{ref:draftRef,value:draft,onChange:e=>setDraft(e.target.value),rows:6,style:{background:"#332F2B",color:"#fff",border:"2px solid #8491A3",borderRadius:8,padding:10,width:"100%"}}),
+            h("button",{type:"button","data-admin-action":"copy",disabled:!draft.trim(),onClick:copyDraft},"▣ نسخ رسالة الحملة")),
+        h("div",{style:cardStyle,className:"space-y-2"},
+            h("h3",{className:"font-bold"},statuses[filter][0]),
+            h("p",{className:"text-xs text-[#C4BDB4]"},filter==="pending"?"فعّل فقط بعد استلام رسالة موافقة من الرقم المسجّل نفسه.":filter==="revoked"?"احذف هذه الأرقام من قوائم البث في واتساب قبل أي حملة. إذا طلب زبون الاشتراك مرة أخرى فلا تضفه حتى تؤكد موافقته مجدداً.":"المشتركون المؤكدون فقط يظهرون في ملف التصدير."),
+            h("input",{value:query,onChange:e=>setQuery(e.target.value),placeholder:"بحث بالاسم أو الرقم",className:"w-full bg-[#332F2B] rounded-lg p-2"}),
+            !data?h("p",null,busy?"جاري التحميل…":"اضغط تحديث لتحميل القائمة."):rows.length===0?h("p",null,"لا توجد نتائج في هذه القائمة."):rows.map(row=>h("div",{key:row.id,style:{borderTop:"1px solid #8491A3",paddingTop:10},className:"space-y-2"},
+                h("div",{className:"flex flex-wrap justify-between gap-2"},h("strong",null,row.name),h("bdi",{dir:"ltr"},"+968"+row.phone)),
+                h("div",{className:"flex flex-wrap gap-2"},
+                    row.status==="pending"&&h("button",{type:"button","data-admin-action":"pay",disabled:busy,onClick:()=>update(row,"confirm")},"✓ تأكيد الموافقة من واتساب"),
+                    row.status!=="revoked"&&h("button",{type:"button","data-admin-action":"delete",disabled:busy,onClick:()=>update(row,"unsubscribe")},"✕ إلغاء الاشتراك"))))),
+        h("p",{className:"text-sm text-[#C4BDB4]"},"في واتساب: استورد جهات الاتصال، أنشئ قائمة بث جديدة، واختر الأسماء التي تبدأ بـ LEGENDS. قوائم البث التقليدية تصل لمن حفظ رقم متجرك. راجع القائمة المحدّثة قبل الإرسال، واستبعد كل رقم غير مؤكد أو ألغى الاشتراك."));
+}
+
 function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts, refreshOrders, onExit, onSignOut, onError }) {
     const [tab, setTab] = useState("overview");
     const [orderStatusFilter, setOrderStatusFilter] = useState("جديد");
@@ -3121,7 +3259,7 @@ function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts
     const visibleOrders = orderGroups[orderStatusFilter];
     const orderProductsById = useMemo(() => new Map(products.map(p => [String(p.id), p])), [products]);
     useEffect(() => {
-        if (tab === "wallets") return;
+        if (tab === "wallets" || tab === "marketing") return;
         if (tab !== "orders") { refreshProducts(); return; }
         refreshOrders();
         const timer = setInterval(refreshOrders, 30000);
@@ -3204,7 +3342,7 @@ function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts
                     React.createElement("button", { onClick: onExit, "data-admin-action": "neutral", className: "text-sm text-[#A8A29A] flex items-center gap-1 whitespace-nowrap" },
                         React.createElement(ChevronLeft, { size: 16 }),
                         " \u0631\u062C\u0648\u0639 \u0644\u0644\u0645\u062A\u062C\u0631"))),
-            React.createElement("div", { className: "admin-tab-list max-w-5xl mx-auto px-4 flex flex-wrap" }, [["overview", "نظرة عامة", "▦", "#93C5FD"], ["products", "المنتجات", "▣", "#DDD6FE"], ["offers", "العروض", "%", "#FCE477"], ["orders", "الطلبات", "≡", "#A5F3FC"], ["wallets", "محافظ الزبائن", "﷼", "#F9A8D4"], ["teams", "مراجعة الفرق", "⚑", "#B4C0D1"], ["customers", "صور الزبائن", "▧", "#FDA4AF"], ["recovery", "استرجاع الحسابات", "⚿", "#FDBA74"], ["visitors", "الزوار", "▥", "#C4B5FD"]].map(([id, label, symbol, accent]) => (React.createElement("button", { key: id, type: "button", onClick: () => setTab(id), "aria-pressed": tab === id, style: {"--tab-accent": accent}, className: "admin-tab flex items-center gap-1.5 text-sm font-bold" },
+            React.createElement("div", { className: "admin-tab-list max-w-5xl mx-auto px-4 flex flex-wrap" }, [["overview", "نظرة عامة", "▦", "#93C5FD"], ["products", "المنتجات", "▣", "#DDD6FE"], ["offers", "العروض", "%", "#FCE477"], ["orders", "الطلبات", "≡", "#A5F3FC"], ["wallets", "محافظ الزبائن", "﷼", "#F9A8D4"], ["marketing", "حملات واتساب", "☎", "#A5F3FC"], ["teams", "مراجعة الفرق", "⚑", "#B4C0D1"], ["customers", "صور الزبائن", "▧", "#FDA4AF"], ["recovery", "استرجاع الحسابات", "⚿", "#FDBA74"], ["visitors", "الزوار", "▥", "#C4B5FD"]].map(([id, label, symbol, accent]) => (React.createElement("button", { key: id, type: "button", onClick: () => setTab(id), "aria-pressed": tab === id, style: {"--tab-accent": accent}, className: "admin-tab flex items-center gap-1.5 text-sm font-bold" },
                 React.createElement("span", { "aria-hidden": true, className: "admin-selected" }, symbol),
                 " ", label, tab === id && React.createElement("span", { "aria-hidden": true, className: "admin-selected" }, "✓")))))),
         React.createElement("div", { className: "max-w-5xl mx-auto px-4 py-6" },
@@ -3212,6 +3350,7 @@ function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts
             tab === "teams" && React.createElement(TeamAudit,{products,saveProducts}),
             tab === "customers" && React.createElement(CustomerPhotosAdmin, null),
             tab === "wallets" && React.createElement(WalletsAdmin, null),
+            tab === "marketing" && React.createElement(MarketingAdmin, null),
             tab === "recovery" && React.createElement(PasswordRecoveryAdmin, null),
             tab === "visitors" && React.createElement(VisitorsAdmin, { products }),
             tab === "overview" && (React.createElement("div", { className: "space-y-6" },
@@ -3403,6 +3542,8 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 }
 /* ============ التطبيق الرئيسي ============ */
 const ENGLISH_LABELS = {
+    "أرغب باستقبال عروض LEGENDS STYLE والمنتجات الجديدة عبر واتساب (اختياري، ويمكن إلغاء الاشتراك).": "I want to receive LEGENDS STYLE offers and new arrivals via WhatsApp (optional; unsubscribe any time).",
+    "تعذّر حفظ اشتراك العروض. يمكنك المحاولة من حسابك.": "Couldn’t save your offers subscription. You can try again from your account.",
     "محفظتي": "My wallet",
     "إنشاء حساب": "Create account",
     "عندي حساب": "I already have an account",
