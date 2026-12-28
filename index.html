@@ -44,6 +44,9 @@
 body{margin:0;background:#22201E;}
 
 /* Admin only: high contrast, explicit action labels and shape/pattern cues. */
+.admin-accessible .admin-money-total{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:flex-end;gap:.15em .35em;font-size:clamp(1.1rem,4.3vw,1.5rem);line-height:1.35;font-variant-numeric:tabular-nums;}
+.admin-accessible .admin-money-total bdi{min-width:0;max-width:100%;overflow-wrap:anywhere;}
+.admin-accessible .admin-money-total small{font-size:.65em;white-space:nowrap;}
 .admin-accessible {color:#F5F3F0; color-scheme:dark;}
 .admin-accessible [class*="text-[#8A847B]"],.admin-accessible [class*="text-[#7A7368]"],.admin-accessible [class*="text-[#6E6860]"]{color:#D1D5DB;}
 .admin-accessible :where(button:not([data-admin-photo]),a[data-admin-action]){border:2px solid #8491A3;border-radius:10px;min-height:42px;padding:6px 11px;font-weight:700;line-height:1.35;transition:filter .12s,transform .12s;}
@@ -1033,7 +1036,13 @@ const CATEGORY_COLOR = {
     "ملابس رياضية": { bg: "bg-[#2F2C29]", text: "text-[#A8A29A]", ring: "ring-[#3A3632]" },
 };
 
-const fmt = (n) => `${n} ر.ع.`;
+// OMR uses 1,000 baisa per rial. Format the display only, never change stored amounts.
+const formatOMRAmount = value => {
+    if (value == null || value === "") return "—";
+    const number = Number(value);
+    return Number.isFinite(number) ? number.toFixed(3) : "—";
+};
+const fmt = n => formatOMRAmount(n) + " ر.ع.";
 const genId = (p) => `${p}_${Date.now()}_${Math.floor(Math.random() * 9999)}`;
 const totalStock = (product) => product.variants.reduce((s, v) => s + v.stock, 0);
 /* ============ الخط والأنماط العامة ============ */
@@ -3220,7 +3229,7 @@ function AdminView({ products, orders, saveProducts, saveOrders, refreshProducts
                         React.createElement("p", { className: "font-display font-black text-[#F5F3F0] text-2xl" }, orders.filter(o => o.status === "جديد").length)),
                     React.createElement("div", { className: "bg-[#2A2724] rounded-xl p-4 ring-1 ring-[#3A3632]" },
                         React.createElement("p", { className: "text-[#8A847B] text-xs" }, "\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0645\u0628\u064A\u0639\u0627\u062A"),
-                        React.createElement("p", { className: "font-display font-black text-[#C9A227] text-2xl" }, fmt(revenue))),
+                        React.createElement("p", { className: "admin-money-total font-display font-black text-[#C9A227]", dir: "ltr" }, React.createElement("bdi", null, formatOMRAmount(revenue)), React.createElement("small", null, "ر.ع."))),
                     React.createElement("div", { className: "bg-[#2A2724] rounded-xl p-4 ring-1 ring-[#3A3632]" },
                         React.createElement("p", { className: "text-[#8A847B] text-xs" }, "\u062A\u0646\u0628\u064A\u0647\u0627\u062A \u0645\u062E\u0632\u0648\u0646"),
                         React.createElement("p", { className: "font-display font-black text-[#F0A0A0] text-2xl" }, lowStockList.length)),
@@ -3768,7 +3777,7 @@ function App() {
     };
     const isEnglish = view === "store" && language === "en";
     const t = (label) => isEnglish && Object.prototype.hasOwnProperty.call(ENGLISH_LABELS, label) ? ENGLISH_LABELS[label] : label;
-    const formatPrice = isEnglish ? (price) => `${price} OMR` : fmt;
+    const formatPrice = isEnglish ? (price) => formatOMRAmount(price) + " OMR" : fmt;
     useEffect(() => {
         document.documentElement.lang = isEnglish ? "en" : "ar";
         document.documentElement.dir = isEnglish ? "ltr" : "rtl";
