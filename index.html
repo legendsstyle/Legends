@@ -1853,7 +1853,6 @@ function CheckoutModal({ cart, onClose, onSubmit }) {
     const [showWallet, setShowWallet] = useState(false);
     const [useBalance, setUseBalance] = useState(false);
     const [submitting, setSubmitting] = useState(false);
-    const [acceptsPrepay, setAcceptsPrepay] = useState(false);
     const submitLock = useRef(false);
     const closeCheckout = () => { if (!submitLock.current) onClose(); };
     const applyWallet = (profile) => {
@@ -1876,7 +1875,7 @@ function CheckoutModal({ cart, onClose, onSubmit }) {
     const phone = normalizeOmaniPhone(form.phone);
     const validPhone = isValidOmaniPhone(phone);
     const city = form.city.trim();
-    const canSubmit = !checkingWallet && acceptsPrepay && Boolean(form.name.trim() && validPhone && city && form.delivery);
+    const canSubmit = !checkingWallet && Boolean(form.name.trim() && validPhone && city && form.delivery);
     const walletCredit = useBalance && account ? Math.min(total, Number(account.balance)) : 0;
     return (React.createElement("div", { className: "fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4", onClick: closeCheckout },
         React.createElement("div", { className: "bg-[#2A2724] rounded-2xl max-w-md w-full ring-1 ring-[#3A3632] font-body", onClick: e => e.stopPropagation() },
@@ -1917,9 +1916,6 @@ function CheckoutModal({ cart, onClose, onSubmit }) {
                     t("احفظ بياناتي على هذا الجهاز للطلبات الجاية")),
                 React.createElement("p", { className: "text-xs text-[#C4BDB4] bg-[#332F2B] rounded-lg px-3 py-2" }, t("بعد تأكيد الطلب تُحجز القطع لمدة 24 ساعة. أكمل الدفع عبر واتساب خلال المهلة.")),
                 React.createElement(NoCodNotice, null),
-                React.createElement("label", { className: "flex items-center gap-2 text-sm text-[#F5F3F0]" },
-                    React.createElement("input", { type: "checkbox", checked: acceptsPrepay, onChange: e => setAcceptsPrepay(e.target.checked), className: "w-4 h-4 accent-[#C9A227]" }),
-                    t("فهمت، وبدفع بالتحويل قبل الإرسال")),
                 React.createElement("button", { disabled: !canSubmit || submitting, onClick: async () => {
                     if (submitLock.current) return;
                     submitLock.current = true;
@@ -3716,7 +3712,6 @@ const ENGLISH_LABELS = {
     "التوصيل عبر جيناكم: للمكتب 1 ر.ع، وللبيت 2 ر.ع. غير محسوب في الإجمالي.": "Delivery by Jenakom: 1 OMR to the office, 2 OMR to your home. Not included in the total.",
     "المكتب — 1 ر.ع": "Office \u2014 1 OMR",
     "المنزل — 2 ر.ع": "Home \u2014 2 OMR",
-    "فهمت، وبدفع بالتحويل قبل الإرسال": "I understand and will pay by transfer before shipping",
     "إذا ما ناسبك المقاس أو الجودة، تقدر تستبدل طلبك أو ترجعه خلال 15 يومًا من استلامه.": "If the size or quality doesn't suit you, you can exchange or return your order within 15 days of receiving it.",
     "لازم يكون المنتج بحالته الأصلية: بدون استخدام أو تلف، ومع بطاقة المقاس والشعار.": "The item must be in its original condition: unused, undamaged, with the size tag and logo attached.",
     "إذا كان في المنتج عيب، نتحمل استبداله أو إرجاعه.": "If the item is faulty, we cover the exchange or return.",
