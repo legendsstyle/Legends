@@ -863,7 +863,9 @@ const STORE_WHATSAPP = "96877116435";
 const STORE_EMAIL = "Balhbsy504@gmail.com"; // غيّرها لرقم واتساب متجرك الفعلي
 // ===== الدفع والتوصيل والاستبدال — عدّل النصوص من هنا =====
 const PAYMENT_TEXT = "الدفع: تحويل بالرقم. نرسل لك التفاصيل على واتساب.";
-const DELIVERY_TEXT = "التوصيل على الزبون، ونأكد لك سعره على واتساب قبل الدفع.";
+const NO_COD_TEXT = "لا يوجد دفع عند الاستلام";
+const NO_COD_DETAIL = "الدفع بالتحويل قبل إرسال الطلب.";
+const DELIVERY_TEXT = "التوصيل عبر جيناكم: للمكتب 1 ر.ع، وللبيت 2 ر.ع. غير محسوب في الإجمالي.";
 const GENDERS = ["رجال", "نساء", "أطفال"];
 // تصنيف الأقسام حسب الفئة — عدّلها متى ما تبي
 const GENDER_MAP = {
@@ -1648,6 +1650,12 @@ function ShareProductButton({ product }) {
     };
     return React.createElement("button", { type: "button", onClick: share, className: "underline text-xs text-[#C4BDB4]" }, t(copied ? "تم نسخ الرابط" : "مشاركة القميص"));
 }
+function NoCodNotice() {
+    const { t } = React.useContext(StoreLanguage);
+    return React.createElement("div", { role: "note", className: "rounded-lg bg-[#3E3312] text-[#F1C64A] px-3 py-2", style: { border: "1px solid #C9A227" } },
+        React.createElement("p", { className: "font-bold text-sm" }, "⚠️ " + t(NO_COD_TEXT)),
+        React.createElement("p", { className: "text-xs" }, t(NO_COD_DETAIL)));
+}
 /* ============ سلة المشتريات ============ */
 function CartModal({ cart, products, onClose, onUpdateQty, onRemove, onCheckout }) {
     const { t, formatPrice } = React.useContext(StoreLanguage);
@@ -1689,6 +1697,7 @@ function CartModal({ cart, products, onClose, onUpdateQty, onRemove, onCheckout 
                 React.createElement("div", { className: "flex items-center justify-between font-display font-bold text-lg" },
                     React.createElement("span", { className: "text-[#C4BDB4]" }, t("\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A")),
                     React.createElement("span", { className: "text-[#C9A227]" }, formatPrice(total))),
+                React.createElement(NoCodNotice, null),
                 React.createElement("div", { className: "text-xs text-[#C4BDB4] space-y-1" },
                     React.createElement("p", null, t(DELIVERY_TEXT)),
                     React.createElement("p", null, t(PAYMENT_TEXT)),
@@ -1844,6 +1853,7 @@ function CheckoutModal({ cart, onClose, onSubmit }) {
     const [showWallet, setShowWallet] = useState(false);
     const [useBalance, setUseBalance] = useState(false);
     const [submitting, setSubmitting] = useState(false);
+    const [acceptsPrepay, setAcceptsPrepay] = useState(false);
     const submitLock = useRef(false);
     const closeCheckout = () => { if (!submitLock.current) onClose(); };
     const applyWallet = (profile) => {
@@ -1866,7 +1876,7 @@ function CheckoutModal({ cart, onClose, onSubmit }) {
     const phone = normalizeOmaniPhone(form.phone);
     const validPhone = isValidOmaniPhone(phone);
     const city = form.city.trim();
-    const canSubmit = !checkingWallet && Boolean(form.name.trim() && validPhone && city && form.delivery);
+    const canSubmit = !checkingWallet && acceptsPrepay && Boolean(form.name.trim() && validPhone && city && form.delivery);
     const walletCredit = useBalance && account ? Math.min(total, Number(account.balance)) : 0;
     return (React.createElement("div", { className: "fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4", onClick: closeCheckout },
         React.createElement("div", { className: "bg-[#2A2724] rounded-2xl max-w-md w-full ring-1 ring-[#3A3632] font-body", onClick: e => e.stopPropagation() },
@@ -1893,7 +1903,7 @@ function CheckoutModal({ cart, onClose, onSubmit }) {
                         className: "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0] outline-none focus:ring-2 ring-[#5A544C]"
                     },
                         React.createElement("option", { value: "", disabled: true }, t("اختر مكان التوصيل")),
-                        React.createElement("option", { value: "المكتب" }, t("المكتب")),
+                        React.createElement("option", { value: "المكتب" }, t("المكتب — 1 ر.ع")),
                         React.createElement("option", { value: "المنزل" }, t("المنزل")))),
                 React.createElement("textarea", { placeholder: t("\u0645\u0644\u0627\u062D\u0638\u0627\u062A (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)"), value: form.notes, onChange: e => setForm({ ...form, notes: e.target.value }), rows: 2, className: "w-full bg-[#332F2B] rounded-lg px-3 py-2.5 text-[#F5F3F0] placeholder-[#7A746C] outline-none focus:ring-2 ring-[#5A544C]" }),
                 React.createElement("div", { className: "flex items-center justify-between font-display font-bold pt-2" },
@@ -1906,6 +1916,10 @@ function CheckoutModal({ cart, onClose, onSubmit }) {
                     React.createElement("input", { type: "checkbox", checked: saveData, onChange: e => setSaveData(e.target.checked), className: "w-4 h-4 accent-[#C9A227]" }),
                     t("احفظ بياناتي على هذا الجهاز للطلبات الجاية")),
                 React.createElement("p", { className: "text-xs text-[#C4BDB4] bg-[#332F2B] rounded-lg px-3 py-2" }, t("بعد تأكيد الطلب تُحجز القطع لمدة 24 ساعة. أكمل الدفع عبر واتساب خلال المهلة.")),
+                React.createElement(NoCodNotice, null),
+                React.createElement("label", { className: "flex items-center gap-2 text-sm text-[#F5F3F0]" },
+                    React.createElement("input", { type: "checkbox", checked: acceptsPrepay, onChange: e => setAcceptsPrepay(e.target.checked), className: "w-4 h-4 accent-[#C9A227]" }),
+                    t("فهمت، وبدفع بالتحويل قبل الإرسال")),
                 React.createElement("button", { disabled: !canSubmit || submitting, onClick: async () => {
                     if (submitLock.current) return;
                     submitLock.current = true;
@@ -3697,7 +3711,12 @@ const ENGLISH_LABELS = {
     "انسخ الرابط": "Copy the link",
     "هذا المنتج غير متوفر حالياً.": "This product is not available.",
     "الدفع: تحويل بالرقم. نرسل لك التفاصيل على واتساب.": "Payment: mobile number transfer. We send you the details on WhatsApp.",
-    "التوصيل على الزبون، ونأكد لك سعره على واتساب قبل الدفع.": "Delivery is paid by the customer. We confirm the cost on WhatsApp before you pay.",
+    "لا يوجد دفع عند الاستلام": "No cash on delivery",
+    "الدفع بالتحويل قبل إرسال الطلب.": "Payment is by transfer before we ship your order.",
+    "التوصيل عبر جيناكم: للمكتب 1 ر.ع، وللبيت 2 ر.ع. غير محسوب في الإجمالي.": "Delivery by Jenakom: 1 OMR to the office, 2 OMR to your home. Not included in the total.",
+    "المكتب — 1 ر.ع": "Office \u2014 1 OMR",
+    "المنزل — 2 ر.ع": "Home \u2014 2 OMR",
+    "فهمت، وبدفع بالتحويل قبل الإرسال": "I understand and will pay by transfer before shipping",
     "إذا ما ناسبك المقاس أو الجودة، تقدر تستبدل طلبك أو ترجعه خلال 15 يومًا من استلامه.": "If the size or quality doesn't suit you, you can exchange or return your order within 15 days of receiving it.",
     "لازم يكون المنتج بحالته الأصلية: بدون استخدام أو تلف، ومع بطاقة المقاس والشعار.": "The item must be in its original condition: unused, undamaged, with the size tag and logo attached.",
     "إذا كان في المنتج عيب، نتحمل استبداله أو إرجاعه.": "If the item is faulty, we cover the exchange or return.",
